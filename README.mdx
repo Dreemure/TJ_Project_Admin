@@ -1,0 +1,57 @@
+# 天机学堂
+
+复刻黑马的天机学堂前端，基于 Vue 3、Vite+、Vue Router、Pinia 和 ElementPlus、wangEditor 构建。
+
+## 技术栈
+
+| 类型       | 技术                                                        |
+| :--------- | :---------------------------------------------------------- |
+| 前端框架   | Vue 3、TypeScript、Vite                                     |
+| 路由与状态 | Vue Router、Pinia、Pinia Persisted State、dayjs             |
+| UI 与交互  | ElementPlus、VueHooks Plus、scss                            |
+| 网络请求   | Axios、qs、Httptransport                                    |
+| 安全相关   | SHA3、ECDSA、JWT                                            |
+| 工程化     | ESLint、Vitest、Playwright、PostCSS、unocss、github actions |
+
+## 功能模块
+
+### 页面总览
+
+| 模块 | 说明               |
+| :--- | :----------------- |
+| 首页 | 专业推荐等内容展示 |
+
+### 管理后台
+
+## 目录结构
+
+```txt
+src
+├── assets              # 全局样式与静态资源
+├── pages               # 页面组件
+│   └── index.vue       # 网页前台布局入口
+├── request             # 接口请求封装
+├── router              # 路由配置
+├── stores              # Pinia 状态管理
+├── utils               # 通用工具函数
+├── App.vue
+└── main.ts
+```
+
+## 常用命令
+
+```bash
+pnpm install
+pnpm dev
+pnpm build
+pnpm test:unit
+pnpm test:e2e
+pnpm lint
+```
+
+## 开发说明
+
+- 前台主布局位于 `src/pages/index.vue`。
+- 前台接口封装位于 `src/request/http/user.ts`。
+- 后台接口封装位于 `src/request/http/admin.ts`。
+- 文件路由类型声明由 `typed-router.d.ts` 生成。
