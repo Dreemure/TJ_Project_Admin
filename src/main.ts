@@ -27,7 +27,12 @@ import { CanvasRenderer } from 'echarts/renderers'
 // 结果是"接口报错时弹出的提示框没有样式"，很难查。后台管理对包体不敏感，直接整包引入。
 import 'element-plus/dist/index.css'
 import 'virtual:uno.css'
+// 本项目的设计令牌（色板 / reset / 语义类）
 import './assets/base.scss'
+// Element Plus 的**外观覆盖** —— 必须排在 element-plus/dist/index.css 之后，
+// 否则同权重规则会被官方样式盖掉。老后台的观感主要来自这一层，
+// 它改写的是输入框、表格、弹窗、日期选择器等组件的外观（见该文件头部说明）。
+import './assets/element/index.scss'
 // 路由守卫（登录校验 + 顶部进度条 + 文档标题），必须在 router 之后引入
 import './permission'
 

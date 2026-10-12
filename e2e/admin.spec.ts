@@ -35,7 +35,13 @@ test('登录页渲染表单与品牌信息', async ({ page }) => {
   await expect(page.getByPlaceholder('请输入手机号')).toBeVisible()
   await expect(page.getByPlaceholder('请输入密码')).toBeVisible()
   await expect(page.getByRole('button', { name: '登 录' })).toBeVisible()
-  await expect(page.getByText('天机学堂管理端')).toBeVisible()
+
+  // 品牌区断言的是 **logo 图片**，不是一行标题文字。
+  // 老后台登录页的品牌区就是 `logo.png`（`tj-admin/src/pages/login/index.vue` 里
+  // `<img src="@/assets/logo.png">`），之前这里写成 `<h1>天机学堂管理端</h1>`
+  // 外加一个自造的圆点，是迁移时的偏差，已改回 logo。
+  // 用 `alt` 作为可访问名来断言：图片一旦挂掉或路径写错，这条就会红。
+  await expect(page.getByRole('img', { name: '天机学堂' })).toBeVisible()
 
   // 登录页用的是 `blank` 布局：侧边栏菜单不应该出现
   // （这条断言真正验证的是 `vite-plugin-vue-layouts` 的按路由 meta 切换布局是否生效）

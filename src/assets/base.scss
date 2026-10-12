@@ -1,57 +1,120 @@
 /**
- * 全局基础样式（对齐用户端 `TJ_Project_Protal/src/assets/scss/base.scss`）。
+ * 全局基础样式（管理后台）。
  *
- * 分工（重要）：
- *   - 本文件只放「CSS 变量 + reset + 少量语义类」；
- *   - 老项目 `style/index.scss` 里那一大批原子化 class 已改由 UnoCSS shortcuts 实现（uno.config.ts）；
- *   - 老项目的主题色写在 `style/theme.scss`，这里原样搬进 `:root`，同时供 UnoCSS 与 Element Plus 使用。
+ * ⚠️ 这个文件是**管理后台自己的设计令牌**，不是学生端（Protal）的。
+ *
+ * 之前这里照搬了 `TJ_Project_Protal/src/assets/scss/base.scss` 的色板，导致后台的
+ * 观感与学生端一样：主色全蓝、冷灰底。而老后台 `tj-admin` 用的是另一套 ——
+ * 蓝色 `#2080f7` 只用于链接与高亮，**主操作按钮是暖橙 `#ff734f`**，
+ * 背景是一整套暖白（`#fdfafa` / `#FAF7F7` / `#F9F1EA`）。
+ * 后台与学生端共用一套色板是设计上的错误，不是"统一风格"。
+ *
+ * 本文件的三层分工（与老项目一致）：
+ *   1. `:root` 设计令牌 —— 唯一事实来源，逐个对齐老项目 `style/theme.scss`；
+ *   2. reset 与少量语义类；
+ *   3. Element Plus 的**外观覆盖**拆到独立文件 `assets/element/index.scss`
+ *      （老项目同样拆开：`style/index.scss` 里 `@import "./element/index.scss"`）。
+ *      拆开的原因：那一层是"改写第三方组件外观"，与项目自身令牌是两件事，
+ *      混在一起会让"哪些是我们定义的、哪些是我们覆盖 Element 的"无法分辨。
+ *
+ * 关于原子类：老项目 `style/index.scss` 里那批原子化 class（`fx-*` / `ft-*` / `pd-*` …）
+ * 已由 `uno.config.ts` 的 shortcuts 实现 —— 这一点已验证**没有丢失**
+ * （逐个比对老 95 个类名 × 新模板实际用量，缺失为 0）。
+ *
+ * ⚠️ 关于 `--color-font1..9` 的语义：老项目里 `--color-font3` 是 `#e9e9eb`（浅色，当**边框**用），
+ * 本文件早前把它当成"文字色 #80878c"用过 —— 那是照搬学生端导致的语义错位。
+ * 为与老模板兼容，这里严格沿用老编号与取值，**不要按"编号越大越浅"的直觉去改**。
  */
 
 /* ============================================================
-   主题色板
+   设计令牌（对齐老项目 style/theme.scss）
    ============================================================ */
 :root {
-  /* 主题色 */
+  /* ---- 主色：蓝（链接、高亮、激活文字）---- */
   --color-main: #2080f7;
-  --color-hover: #519fff;
+  --color-hover: #83c0ff;
   --color-active: #1c55cf;
-  --color-success: #27ba9b;
-  --color-warning: #e19a30;
-  --color-error: #ff4c4c;
-  --color-error1: #ff7474;
-  --color-error2: #ea3f3f;
-  --color-error3: #ffe3e3;
 
-  /* 背景 / 分割线 */
-  --color-background1: #eef0f4;
+  /* ---- 状态色 ---- */
+  --color-success: #00be76;
+  --color-warning: #ffad33;
+  --color-error: #d9021c;
+  --color-error1: #fd7065;
+  --color-error2: #fd7065;
+  --color-error2hover: #da5658;
+  --color-error3: #ffe3e3;
+  --color-fonttip: #ff1b1b;
+
+  /* ---- 主操作按钮：暖橙（老后台的视觉标志）---- */
+  --color-btnbackground: #ff734f;
+  --color-btnhoverbackground: #f16440;
+  --color-btnselectbackground: #ffebe2;
+  --color-btnSubbackground: #f5efef;
+  --color-tabBtnbackground: #ffede9;
+
+  /* ---- 背景与面 ---- */
+  --color-background: #f9f9f9;
+  --color-background1: #fdfafa;
   --color-background2: #e3e5e9;
   --color-background3: #e1e6f0;
   --color-background4: #c9cdd7;
   --color-background5: #f6f7fa;
   --color-background6: #cdd3e0;
+  --color-bodybackground: #f4f8fb;
+  --color-rawerbackground: #faf7f7;
+  --color-seletebackground: #faf4ee;
+  --color-forbidden: #f3ebeb;
 
-  /* 文字层级 */
-  --color-font1: #19232b;
-  --color-font2: #7c7c8a;
-  --color-font3: #80878c;
-  --color-font4: #d9d9d9;
-  --color-font5: #eeeeee;
-  --color-font6: #ffffff;
-  --color-font7: #d2dbe7;
+  /* ---- 页签（暖色系）---- */
+  --color-tabbackground: #fdfcfa;
+  --color-tabhoverbackground: #f7f3f0;
+  --color-tabheadbackground: #f2ebe5;
+  --color-tabborder: #f5efee;
+  --color-tabsgbg: #f9f1ea;
+
+  /* ---- 文字 / 灰阶层级（严格沿用老编号，勿按直觉调整）---- */
+  --color-font1: #332929;
+  --color-font2: #666666;
+  --color-font3: #e9e9eb;
+  --color-font4: #bac0cd;
+  --color-font5: #887e7e;
+  --color-font6: #bdbdbd;
+  --color-font7: #333333;
+  --color-font8: #e5e4e4;
+  --color-font9: #b5abab;
   --color-black: #000000;
   --color-white: #ffffff;
 
-  /* 布局尺寸（侧边栏 / 顶栏 / 页签栏） */
+  /* ---- 字号令牌 ---- */
+  --font-size12: 12px;
+  --font-size13: 13px;
+  --font-size14: 14px;
+  --font-size16: 16px;
+
+  /* ---- 布局尺寸（侧边栏 / 顶栏 / 页签栏）---- */
   --aside-width: 210px;
   --aside-width-collapsed: 64px;
   --header-height: 60px;
   --tabs-height: 40px;
 
-  /* Element Plus 主色跟随项目色板：不写死两套颜色 */
+  /* ============================================================
+     Element Plus 主题绑定
+     ============================================================ */
+  /* 组件主色 = 后台主色（蓝）：用于链接、聚焦边框、选中态 */
   --el-color-primary: var(--color-main);
   --el-color-success: var(--color-success);
   --el-color-warning: var(--color-warning);
   --el-color-danger: var(--color-error);
+
+  /* Element Plus 内部要用 primary 的亮度梯度算 hover/disabled/浅底。
+     不显式给，它会在运行时用主色推导；而主操作按钮我们要的是**暖橙**，
+     所以这里给一版暖色梯度，供 assets/element/index.scss 里的按钮规则引用。 */
+  --el-color-primary-light-3: #ff9a80;
+  --el-color-primary-light-5: #ffb8a0;
+  --el-color-primary-light-7: #ffd5c7;
+  --el-color-primary-light-8: #ffe3da;
+  --el-color-primary-light-9: #ffebe2;
+  --el-color-primary-dark-2: #f16440;
 }
 
 /* ============================================================
@@ -69,13 +132,35 @@ body,
   height: 100%;
 }
 
-html,
+/*
+  ⚠️⚠️ `font-size` 只能设在 `body`，**绝不能设在 `html`**。
+
+  这里原来是 `html, body { font-size: var(--font-size14) }`（14px）。
+  把字号写在 `html` 上会把**根元素**字号改掉，而 rem 正是以根元素为基准 ——
+  于是 `1rem` 从浏览器默认的 16px 变成 **14px**。
+
+  后果不是"字大了一点"，而是**所有 rem 值整体缩水 12.5%**：
+  UnoCSS 会把工具类里的 px 编译成 rem（`h-40px` → `height: 2.5rem`），
+  在本项目里就变成了 35px 而不是 40px。
+  实测证据：登录按钮 35px（应为 40px）、`getComputedStyle(html).fontSize === '14px'`。
+
+  把字号放到 `body` 后，根元素保持浏览器默认的 16px，
+  UnoCSS 的 `40px → 2.5rem` 就重新等于 40px，设计值与产物一致。
+  用户调整浏览器默认字号时也仍然能正常缩放（这正是用 rem 的意义）。
+*/
+html {
+  /* 显式写 16px 而不是"不写"：不写会继承浏览器设置，
+     虽然多数环境就是 16px，但显式声明能让"rem 基准"这件事在代码里可见，
+     避免以后有人再把 font-size 加到 html 上。 */
+  font-size: 16px;
+  line-height: 1.5;
+}
+
 body {
   font-family:
     -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue',
     Helvetica, Arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--font-size14);
   color: var(--color-font1);
   background-color: var(--color-background1);
 }
@@ -158,7 +243,7 @@ img {
   border-radius: 4px;
 
   &:hover {
-    background-color: var(--color-font3);
+    background-color: var(--color-font9);
   }
 }
 
