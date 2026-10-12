@@ -10,11 +10,13 @@
     "test:unit": "vp test",
     "test:e2e": "playwright test",
     "build-only": "vp build",
-    "type-check": "vue-tsc --build",
-    "lint": "run-s \"lint:*\"",
-    "lint:oxlint": "vp lint . --fix",
-    "lint:eslint": "vp lint . --fix",
+    "type-check": "vue-tsc --noEmit -p tsconfig.app.json && vue-tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.vitest.json",
+    "check": "vp check",
+    "check:fix": "vp check --fix",
+    "lint": "vp lint .",
+    "lint:fix": "vp lint . --fix",
     "format": "vp fmt src/",
+    "format:check": "vp fmt --check src/",
     "prepare": "vp config"
   },
   "dependencies": {
@@ -35,6 +37,7 @@
     "sass": "^1.103.1",
     "scss": "^0.2.4",
     "unocss": "^66.9.2",
+    "vite-plugin-vue-layouts": "^0.11.0",
     "vue": "^3.5.40",
     "vue-element-plus-x": "^2.0.3",
     "vue-hooks-plus": "^2.4.3",
@@ -65,7 +68,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "11.25.0",
+      "version": "12.10.1",
       "onFail": "download"
     }
   },

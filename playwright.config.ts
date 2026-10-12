@@ -18,8 +18,13 @@ export default defineConfig({
     /**
      * Maximum time expect() should wait for the condition to be met.
      * For example in `await expect(locator).toHaveText();`
+     *
+     * 为什么是 10s 而不是默认的 5s：本地跑的是 `pnpm run dev`，
+     * **刚安装完依赖的第一次运行**要先做依赖预构建（optimizeDeps），首屏能慢到 5s 以上，
+     * 实测会出现"偶发 1 个用例超时、重跑就全绿"的假红。CI 用 preview + 预构建产物，
+     * 本来就不会有这个冷启动，这里放宽只是让本地结果稳定可信。
      */
-    timeout: 5000,
+    timeout: 10 * 1000,
   },
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
@@ -102,8 +107,13 @@ export default defineConfig({
      * Use the dev server by default for faster feedback loop.
      * Use the preview server on CI for more realistic testing.
      * Playwright will re-use the local server if there is already a dev-server running.
+     *
+     * ⚠️ 必须用 **pnpm** 而不是 npm：本项目的 `package.json` 声明了
+     * `devEngines.packageManager = pnpm@12.10.1`，用 npm 启动会直接报
+     * `EBADDEVENGINES: Invalid name "pnpm" does not match "npm"`（已实测），
+     * webServer 起不来 → e2e 全红。
      */
-    command: process.env.CI ? 'npm run preview' : 'npm run dev',
+    command: process.env.CI ? 'pnpm run preview' : 'pnpm run dev',
     port: process.env.CI ? 4173 : 5173,
     reuseExistingServer: !process.env.CI,
   },

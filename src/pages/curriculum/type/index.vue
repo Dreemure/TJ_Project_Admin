@@ -1,0 +1,106 @@
+<script setup lang="ts">
+/**
+ * 课程分类管理。
+ *
+ * 对齐老项目 `tj-admin/src/pages/curriculum/type/index.vue`：
+ * 树形表格 + 新增/编辑弹窗 + 禁用启用 + 删除，搜索项为「分类状态 / 分类名称」。
+ *
+ * 与老项目刻意的差异（都写清原因）：
+ *   1. 老项目给 `GET /categorys/list` 传 `pageNo/pageSize`，但该接口返回的是树、没有分页，
+ *      后端直接忽略这两个参数 —— 这里不再传，避免让人误以为有分页；
+ *   2. 老项目靠子组件 `defineExpose` 出来的 `isExpandAll` 反过来改子组件状态，
+ *      这里改成父组件受控的 `expandAll` prop（搜索展开、重置收起，行为一致）。
+ */
+import { computed, ref } from 'vue'
+import { useRequest } from 'vue-hooks-plus'
+
+import { getCategoryTree, type CategoryListDTO, type CategoryVO } from '@/api/category'
+import { unwrapData } from '@/api/types'
+
+import CategoryForm from './components/CategoryForm.vue'
+import Search from './components/Search.vue'
+import TableList from './components/TableList.vue'
+
+definePage({ meta: { title: '课程分类' } })
+
+/** 查询条件（由 Search 子组件透传上来，接口失败时也保持上一次条件不变） */
+const query = ref<CategoryListDTO>({})
+/** 树的展开状态：搜索后展开、重置后收起（对齐老项目） */
+const expandAll = ref(false)
+
+const { data, loading, run } = useRequest(() => getCategoryTree(query.value), {
+  // 显式泛型：TNB/tsgo 下省掉泛型会把 data 推成 {}（见 conventions §4）。
+  // 注意：vue-hooks-plus 2.4.3 里 `formatResult + initialData` 的组合重载会把 initialData 推成
+  // service 的**原始返回**（ApiResponse<...>），两者同时写编译不过；所以这里只用 formatResult，
+  // 空值兜底交给下面的 computed。
+  formatResult: unwrapData<CategoryVO[]>,
+})
+
+/** 表格数据：接口失败时回落到空数组，页面不白屏 */
+const rows = computed<CategoryVO[]>(() => data.value ?? [])
+
+// ========== 新增 / 编辑弹窗 ==========
+
+const formVisible = ref(false)
+const formMode = ref<'add' | 'edit'>('add')
+/** 新增时的父分类：`null` 表示新增一级分类 */
+const formParent = ref<CategoryVO | null>(null)
+/** 编辑时的目标分类 */
+const formRow = ref<CategoryVO | null>(null)
+
+function handleAdd(parent: CategoryVO | null): void {
+  formMode.value = 'add'
+  formParent.value = parent
+  formRow.value = null
+  formVisible.value = true
+}
+
+function handleEdit(row: CategoryVO): void {
+  formMode.value = 'edit'
+  formParent.value = null
+  formRow.value = row
+  formVisible.value = true
+}
+
+function handleSearch(params: CategoryListDTO): void {
+  query.value = params
+  expandAll.value = true
+  run()
+}
+
+function handleReset(): void {
+  query.value = {}
+  expandAll.value = false
+  run()
+}
+</script>
+
+<template>
+  <div>
+    <Search @search="handleSearch" @reset="handleReset" />
+
+    <div class="page-card">
+      <div class="fx-sb marg-bt-15">
+        <span class="ft-16 ft-wt-600">课程分类</span>
+        <el-button type="primary" @click="handleAdd(null)">新增一级分类</el-button>
+      </div>
+
+      <TableList
+        :rows="rows"
+        :loading="loading"
+        :expand-all="expandAll"
+        @add="handleAdd"
+        @edit="handleEdit"
+        @refresh="run"
+      />
+    </div>
+
+    <CategoryForm
+      v-model:visible="formVisible"
+      :mode="formMode"
+      :parent="formParent"
+      :row="formRow"
+      @success="run"
+    />
+  </div>
+</template>

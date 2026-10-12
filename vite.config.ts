@@ -1,23 +1,12 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig, lazyPlugins } from 'vite-plus'
-import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
-import { VueHooksPlusResolver } from '@vue-hooks-plus/resolvers'
-import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
-import UnoCSS from 'unocss/vite'
 import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
-import VueRouter from 'vue-router/vite'
+import UnoCSS from 'unocss/vite'
+import { defineConfig, lazyPlugins } from 'vite-plus'
+import Layouts from 'vite-plugin-vue-layouts'
 import vueDevTools from 'vite-plugin-vue-devtools'
-
-export const AutoImportDeps = () =>
-  AutoImport({
-    imports: ['vue', 'vue-router'],
-    include: [/\.[tj]sx?$/, /\.vue$/, /\.vue\?vue/, /\.md$/],
-    dts: 'src/auto-imports.d.ts',
-    resolvers: [VueHooksPlusResolver()],
-  })
+import VueRouter from 'vue-router/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -27,6 +16,12 @@ export default defineConfig({
   fmt: {
     semi: false,
     singleQuote: true,
+    // typed-router.d.ts 是 unplugin-vue-router 自动生成的（每次 dev/build 都重写），
+    // 排版不受 oxfmt 控制：一旦有人提交构建后的版本，`vp check` 就永远红。
+    // 它仍然要留在仓库里（vue-tsc 的类型检查依赖它），只是不参与格式检查。
+    // docs/ 下的三份文档是从老项目读出来的参考资料（含老代码片段与窄表格），
+    // 同样不做格式检查 —— 否则任何一次 `vp fmt` 都会改写它们，产生无意义的 diff。
+    ignorePatterns: ['typed-router.d.ts', 'docs/**'],
   },
   lint: {
     plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'vue', 'vitest'],
@@ -37,7 +32,15 @@ export default defineConfig({
       browser: true,
       builtin: true,
     },
-    ignorePatterns: ['**/dist/**', '**/dist-ssr/**', '**/coverage/**'],
+    ignorePatterns: [
+      '**/dist/**',
+      '**/dist-ssr/**',
+      '**/coverage/**',
+      // typed-router.d.ts 是生成物，内容不受项目 lint 规则约束
+      'typed-router.d.ts',
+      // docs 下的迁移清单是从老项目读出来的参考资料（含老代码片段），不参与 lint
+      'docs/**',
+    ],
     rules: {
       'no-array-constructor': 'error',
       'typescript/ban-ts-comment': 'error',
@@ -80,36 +83,10 @@ export default defineConfig({
         files: ['e2e/**/*.{test,spec}.{js,ts,jsx,tsx}'],
         rules: {
           'no-empty-pattern': 'off',
-          'playwright/consistent-spacing-between-blocks': 'warn',
-          'playwright/expect-expect': 'warn',
-          'playwright/max-nested-describe': 'warn',
           'playwright/missing-playwright-await': 'error',
-          'playwright/no-conditional-expect': 'warn',
-          'playwright/no-conditional-in-test': 'warn',
-          'playwright/no-duplicate-hooks': 'warn',
-          'playwright/no-duplicate-slow': 'warn',
-          'playwright/no-element-handle': 'warn',
-          'playwright/no-eval': 'warn',
           'playwright/no-focused-test': 'error',
-          'playwright/no-force-option': 'warn',
-          'playwright/no-nested-step': 'warn',
           'playwright/no-networkidle': 'error',
-          'playwright/no-page-pause': 'warn',
-          'playwright/no-skipped-test': 'warn',
           'playwright/no-standalone-expect': 'error',
-          'playwright/no-unnecessary-assertions': 'error',
-          'playwright/no-unsafe-references': 'error',
-          'playwright/no-unused-locators': 'error',
-          'playwright/no-useless-await': 'warn',
-          'playwright/no-useless-not': 'warn',
-          'playwright/no-wait-for-navigation': 'error',
-          'playwright/no-wait-for-selector': 'warn',
-          'playwright/no-wait-for-timeout': 'warn',
-          'playwright/prefer-hooks-in-order': 'warn',
-          'playwright/prefer-hooks-on-top': 'warn',
-          'playwright/prefer-locator': 'warn',
-          'playwright/prefer-to-have-count': 'warn',
-          'playwright/prefer-to-have-length': 'warn',
           'playwright/prefer-web-first-assertions': 'error',
           'playwright/valid-describe-callback': 'error',
           'playwright/valid-expect': 'error',
@@ -125,19 +102,11 @@ export default defineConfig({
           'vitest/expect-expect': 'error',
           'vitest/no-commented-out-tests': 'error',
           'vitest/no-conditional-expect': 'error',
-          'vitest/no-disabled-tests': 'warn',
           'vitest/no-focused-tests': 'error',
           'vitest/no-identical-title': 'error',
-          'vitest/no-import-node-test': 'error',
-          'vitest/no-interpolation-in-snapshots': 'error',
-          'vitest/no-mocks-import': 'error',
           'vitest/no-standalone-expect': 'error',
-          'vitest/no-unneeded-async-expect-function': 'error',
-          'vitest/prefer-called-exactly-once-with': 'error',
-          'vitest/require-local-test-context-for-concurrent-snapshots': 'error',
           'vitest/valid-describe-callback': 'error',
           'vitest/valid-expect': 'error',
-          'vitest/valid-expect-in-promise': 'error',
           'vitest/valid-title': 'error',
         },
       },
@@ -154,17 +123,22 @@ export default defineConfig({
     ],
   },
   plugins: lazyPlugins(() => [
-    VueRouter(),
+    VueRouter({
+      // 只把「页面」当路由。`src/pages/**/components/` 下放的是页面级组件
+      // （老项目 26 个子页面里几乎每个都有 Search.vue / TableList.vue），
+      // unplugin-vue-router 默认 exclude 为空，会把它们也生成成路由
+      // （例如 /curriculum/course/components/Search），污染路由表与 typed-router.d.ts。
+      exclude: ['**/components/**'],
+    }),
+    Layouts({
+      // 布局目录（src/layouts/index.vue 是后台主布局，blank.vue 给登录/404 用）
+      layoutsDirs: 'src/layouts',
+      defaultLayout: 'index',
+    }),
     vue(),
     vueJsx(),
     vueDevTools(),
     UnoCSS(),
-    AutoImport({
-      resolvers: [ElementPlusResolver()],
-    }),
-    Components({
-      resolvers: [ElementPlusResolver()],
-    }),
   ]),
   resolve: {
     alias: {

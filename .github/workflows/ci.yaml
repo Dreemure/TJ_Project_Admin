@@ -1,0 +1,197 @@
+# 持续集成：格式 / Lint / 类型 → 单测 → 构建 → E2E → 依赖安全
+#
+# 设计要点（与用户端 `TJ_Project_Protal/.github/workflows/ci.yaml` 一致，逐条说明「为什么」）：
+#   1. `permissions` 显式降到只读：GitHub 对 `GITHUB_TOKEN` 的默认权限随仓库设置而变，
+#      不写就可能拿到可写的 token。CI 只需要读代码，多余权限是纯粹的供应链风险面。
+#   2. 所有 job 的 setup 收在 `.github/actions/setup` 里，避免复制粘贴导致的不一致。
+#   3. 每个 job 都有 `timeout-minutes`：默认 360 分钟，一个卡死的 job 能白烧 6 小时额度。
+#   4. `concurrency` 取消同分支的旧运行：连续推送时不再排队跑已经过期的提交。
+#   5. `ci-ok` 是**聚合门禁**：分支保护只需要勾这一个 check，
+#      将来加减 job 不用回头改仓库设置。
+#   6. 依赖安全做成**独立 job 且不阻断**：`pnpm audit` 会因为上游刚爆出的漏洞而红，
+#      那种红与本次改动无关，阻断合并只会逼人「习惯性重跑」。
+#
+# 说明：
+#   - 管理端使用 Vite+（`vp`）统一工具链，格式 + Lint + 类型检查由 `vp check` 一次完成；
+#     `type-check` 单独跑的是 `vue-tsc`（走 TNB / tsgo 内核），用来兜住模板里的类型错误。
+#   - 管理端**必须登录才能看到业务页面**，所以 e2e 只做「登录页渲染 + 未登录访问受保护路由会被
+#     重定向到 /login」这类不依赖后端的冒烟检查；真正的业务流 e2e 需要后端（TJ_Project_Api）。
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: '12.10.1'
+
+jobs:
+  quality:
+    name: 代码质量（格式 / Lint / 类型）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 准备环境
+        uses: ./.github/actions/setup
+
+      # `vp check` = 格式检查 + Lint + 类型检查（等价于本地提交前跑的那套）
+      - name: 格式 / Lint 检查
+        run: pnpm run check
+
+      # 单独跑一次 vue-tsc：`vp check` 的检查器与 vue-tsc 不是同一套实现，
+      # 模板里的类型错误只有 vue-tsc 会报（本项目走 TNB，stderr 会打印 TNB ACTIVE 横幅）
+      - name: 类型检查（vue-tsc + TNB）
+        run: pnpm run type-check
+
+  test:
+    name: 单元测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 准备环境
+        uses: ./.github/actions/setup
+
+      # 显式 `--run`：不依赖 vitest 在 CI 下的自动判断，确保不会进 watch 模式挂住
+      - name: 运行单元测试
+        run: pnpm run test:unit -- --run
+
+  build:
+    name: 生产构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 准备环境
+        uses: ./.github/actions/setup
+
+      - name: 构建
+        run: pnpm run build-only
+
+      - name: 校验构建产物
+        run: |
+          set -e
+          test -f dist/index.html || { echo "缺少 dist/index.html"; exit 1; }
+          echo "--- dist 产物 ---"
+          ls -la dist
+          ls -la dist/assets | head -20
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+          if-no-files-found: error
+
+  e2e:
+    name: 端到端测试（Playwright）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 准备环境
+        uses: ./.github/actions/setup
+
+      # 浏览器缓存：不缓存的话每次都要重新下几百 MB，e2e job 会比构建还慢。
+      # key 用 lock 文件的哈希 —— Playwright 版本一变就把浏览器一起换掉。
+      - name: 缓存 Playwright 浏览器
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # ⚠️ 这里必须和 playwright.config.ts 的 `projects` 保持一致：只装 chromium 的话
+      #    firefox/webkit 两个 project 会直接报「Executable doesn't exist」，
+      #    看起来像测试失败，其实是浏览器没装。
+      - name: 安装 Playwright 浏览器
+        run: pnpm exec playwright install --with-deps
+
+      # playwright.config 的 webServer 在 CI 下会自己起 `npm run preview`（4173 端口），
+      # 而 preview 需要 dist 存在 —— 所以先构建。
+      - name: 构建（preview 需要 dist）
+        run: pnpm run build-only
+
+      - name: 运行 E2E
+        run: pnpm run test:e2e
+
+      # 失败时把报告传上来，否则只有一行红叉，没法定位
+      - name: 上传 Playwright 报告
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+
+  audit:
+    name: 依赖安全审计
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 不阻断合并：见文件头第 6 条
+    continue-on-error: true
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 准备环境
+        uses: ./.github/actions/setup
+
+      - name: pnpm audit
+        run: pnpm audit --audit-level=high
+
+  ci-ok:
+    name: CI 全部通过
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 聚合门禁：任何被 needs 的 job 失败/取消，这个 job 就不会跑，分支保护据此判定。
+    # `if: always()` + 检查 needs 结果，是为了让「上游被取消」也能正确判定为不通过。
+    needs: [quality, test, build, e2e]
+    if: ${{ always() }}
+    steps:
+      - name: 汇总结果
+        run: |
+          echo "quality=${{ needs.quality.result }}"
+          echo "test=${{ needs.test.result }}"
+          echo "build=${{ needs.build.result }}"
+          echo "e2e=${{ needs.e2e.result }}"
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ]; then
+            echo "::error::有 job 失败"
+            exit 1
+          fi
+          if [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "::error::有 job 被取消"
+            exit 1
+          fi
+          echo "全部通过"

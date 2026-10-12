@@ -1,5 +1,167 @@
+/**
+ * 全局基础样式（对齐用户端 `TJ_Project_Protal/src/assets/scss/base.scss`）。
+ *
+ * 分工（重要）：
+ *   - 本文件只放「CSS 变量 + reset + 少量语义类」；
+ *   - 老项目 `style/index.scss` 里那一大批原子化 class 已改由 UnoCSS shortcuts 实现（uno.config.ts）；
+ *   - 老项目的主题色写在 `style/theme.scss`，这里原样搬进 `:root`，同时供 UnoCSS 与 Element Plus 使用。
+ */
+
+/* ============================================================
+   主题色板
+   ============================================================ */
+:root {
+  /* 主题色 */
+  --color-main: #2080f7;
+  --color-hover: #519fff;
+  --color-active: #1c55cf;
+  --color-success: #27ba9b;
+  --color-warning: #e19a30;
+  --color-error: #ff4c4c;
+  --color-error1: #ff7474;
+  --color-error2: #ea3f3f;
+  --color-error3: #ffe3e3;
+
+  /* 背景 / 分割线 */
+  --color-background1: #eef0f4;
+  --color-background2: #e3e5e9;
+  --color-background3: #e1e6f0;
+  --color-background4: #c9cdd7;
+  --color-background5: #f6f7fa;
+  --color-background6: #cdd3e0;
+
+  /* 文字层级 */
+  --color-font1: #19232b;
+  --color-font2: #7c7c8a;
+  --color-font3: #80878c;
+  --color-font4: #d9d9d9;
+  --color-font5: #eeeeee;
+  --color-font6: #ffffff;
+  --color-font7: #d2dbe7;
+  --color-black: #000000;
+  --color-white: #ffffff;
+
+  /* 布局尺寸（侧边栏 / 顶栏 / 页签栏） */
+  --aside-width: 210px;
+  --aside-width-collapsed: 64px;
+  --header-height: 60px;
+  --tabs-height: 40px;
+
+  /* Element Plus 主色跟随项目色板：不写死两套颜色 */
+  --el-color-primary: var(--color-main);
+  --el-color-success: var(--color-success);
+  --el-color-warning: var(--color-warning);
+  --el-color-danger: var(--color-error);
+}
+
+/* ============================================================
+   reset
+   ============================================================ */
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+html,
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue',
+    Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-font1);
+  background-color: var(--color-background1);
+}
+
+ul,
+ol,
+dl,
+li,
+dd,
+dt {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+figure,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin: 0;
+  font-weight: normal;
+}
+
+a {
+  text-decoration: none;
+  color: var(--color-main);
+  transition: color 0.2s;
+
+  &:hover,
+  &:active {
+    color: var(--color-font1);
+  }
+}
+
+button {
+  font-family: inherit;
+}
+
+img {
+  border: none;
+  vertical-align: middle;
+}
+
+/* ============================================================
+   语义类：列表页的「查询卡片 / 表格卡片」是后台最常见结构，
+   与其在每个页面复制一堆工具类，不如固化成两个类
+   ============================================================ */
+.page-card {
+  background-color: var(--color-white);
+  border-radius: 4px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.page-card:last-child {
+  margin-bottom: 0;
+}
+
+/* 查询表单里的控件宽度统一，避免每个页面各写一套 width */
+.query-form .el-input,
+.query-form .el-select,
+.query-form .el-date-editor {
+  width: 220px;
+}
+
+/* ============================================================
+   滚动条
+   ============================================================ */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-background4);
+  border-radius: 4px;
+
+  &:hover {
+    background-color: var(--color-font3);
+  }
+}
+
+::-webkit-scrollbar-track {
+  background-color: transparent;
 }

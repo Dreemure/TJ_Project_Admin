@@ -1,0 +1,46 @@
+# 复合 Action：把「装 pnpm → 装 Node → 装依赖」这三步收成一处。
+#
+# 与用户端 `TJ_Project_Protal/.github/actions/setup/action.yml` 保持同一份实现：
+# 三个 job 各复制一遍 setup 的话，改一处（升级 Node、加 `--prefer-offline`）就得改三处，
+# 漏一处就会出现「本地绿、CI 红」这种最难查的不一致。
+#
+# ⚠️ 调用方必须先 `actions/checkout`：复合 Action 的代码在**当前仓库**里。
+#
+# ⚠️ 本项目把 `typescript` 通过 workspace overrides 换成了 typescript-native-bridge（tsgo 内核，
+#    见 docs/typescript-native-bridge.md）。它的原生二进制要求 **glibc ≥ 2.35**：
+#    ubuntu-latest（24.04）满足；Alpine/musl 镜像不支持，类型检查必须放在 glibc 基础镜像里跑。
+
+name: 安装 Node / pnpm / 依赖
+description: 检出代码后的统一准备步骤（各 job 共用，避免重复）
+
+inputs:
+  node-version:
+    description: Node.js 版本（与 package.json 的 engines 保持一致）
+    required: false
+    default: '24'
+  pnpm-version:
+    description: pnpm 版本（与 package.json 的 devEngines 保持一致）
+    required: false
+    default: '12.10.1'
+
+runs:
+  using: composite
+  steps:
+    - name: 安装 pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: ${{ inputs.pnpm-version }}
+
+    - name: 安装 Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        # 缓存 pnpm store；key 由 lock 文件哈希决定，lock 不变就不会白装
+        cache: pnpm
+
+    # 复合 Action 里每一步都必须显式写 shell，否则报「shell 未指定」
+    - name: 安装依赖
+      shell: bash
+      # --frozen-lockfile：lock 与 package.json 不一致时**直接失败**，
+      # 而不是悄悄改 lock 后跑出一个"本地不会出现"的依赖树
+      run: pnpm install --frozen-lockfile
