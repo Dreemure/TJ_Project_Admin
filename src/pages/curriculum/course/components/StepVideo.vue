@@ -26,7 +26,7 @@ import {
   type CourseMediaDTO,
 } from '@/api/course'
 import { unwrapData, type ApiResponse, type Id } from '@/api/types'
-import { formatSeconds } from '@/utils/format'
+import { formatSeconds } from '@/utils/datetime'
 
 import MediaPicker from './MediaPicker.vue'
 import VideoPreviewDialog from './VideoPreviewDialog.vue'

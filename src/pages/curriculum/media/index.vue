@@ -32,6 +32,7 @@ import {
   type MediaVO,
 } from '@/api/media'
 import { unwrapData, sameId, type Id, type PageDTO } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 
 import PreviewDialog from './components/PreviewDialog.vue'
 import SearchForm from './components/SearchForm.vue'
@@ -41,6 +42,22 @@ import UploadResultDialog from './components/UploadResultDialog.vue'
 import type { MediaUploadTask } from './components/types'
 
 definePage({ meta: { title: '媒资管理' } })
+
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ * 顺序与 `components/TableList.vue` 一一对应：序号 / 视频名称 / 大小（MB）/ 视频时长 /
+ * 上传人 / 当前引用次数 / 上传时间 / 操作。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 80 },
+  { minWidth: 260 },
+  { minWidth: 120 },
+  { minWidth: 120 },
+  { minWidth: 140 },
+  { minWidth: 140 },
+  { minWidth: 180 },
+  { width: 140 },
+]
 
 // ============================================================
 //  列表
@@ -358,6 +375,7 @@ function handleResultVisible(value: boolean): void {
         v-if="activeName === 'first'"
         :rows="rows"
         :total="total"
+        :columns="COLUMNS"
         :page-no="query.pageNo ?? 1"
         :page-size="query.pageSize ?? 10"
         :loading="loading"

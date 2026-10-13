@@ -102,8 +102,14 @@ async function handleSubmit(): Promise<void> {
       属性含义与老项目一致：autoplay + loop + muted（muted 是自动播放的硬性前提，
       去掉它浏览器会拦截播放）+ playsinline（兼容移动端）。
       `object-fit: cover` 让视频铺满且不变形。
+
+      ⚠️ `preload` 必须带值：老项目写的是裸属性 `<video ... preload>`，本项目开着
+      vue-tsc 的模板类型检查，裸属性会被推成 `boolean` 而 `preload` 声明是 `string`
+      → `TS2322`（`pnpm run type-check` 会红，而 `pnpm run check` 查不到）。
+      `preload` 是**枚举属性**，空串属于非法值、按规范回落到 `auto`，
+      所以显式写 `auto` 与老项目的实际渲染行为完全一致。
     -->
-    <video class="login-video" autoplay loop muted playsinline preload>
+    <video class="login-video" autoplay loop muted playsinline preload="auto">
       <source src="@/assets/login.mp4" type="video/mp4" />
     </video>
 

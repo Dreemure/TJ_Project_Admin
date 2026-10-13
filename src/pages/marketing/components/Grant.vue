@@ -23,6 +23,7 @@ import {
   type CouponIssueFormDTO,
   type CouponPageVO,
 } from '@/api/marketing'
+import { endOfDayDefault, isBeforeDaysAgo, parse, rangeDefaultTime } from '@/utils/datetime'
 
 const props = defineProps<{
   visible: boolean
@@ -74,27 +75,33 @@ const formRef = ref<FormInstance>()
 const submitting = ref(false)
 
 /** 时间选择器默认落到 23:59:59（老项目 default-time 的做法，避免默认 00:00 让"当天"看着不可用） */
-const END_OF_DAY = new Date(2000, 2, 1, 23, 59, 59)
-const RANGE_DEFAULT_TIME: [Date, Date] = [new Date(), END_OF_DAY]
+const END_OF_DAY = endOfDayDefault()
+const RANGE_DEFAULT_TIME: [Date, Date] = rangeDefaultTime()
 
 /**
  * 把 `YYYY-MM-DD HH:mm:ss` 解析成时间戳，解析不了返回 null。
- * 先把 `-` 换成 `/`：部分内核不认带空格的日期串，用不着为这点事引 dayjs。
+ *
+ * 老实现是 `new Date(value.replace(/-/g, '/')).getTime()` —— 先把 `-` 换成 `/`，
+ * 因为"部分内核不认带空格的日期串"。这是当年的浏览器补丁：`Date` 对非 ISO 字符串的
+ * 解析本来就依赖实现（`2026-10-13 10:00:00` 在旧 Safari 上直接是 `Invalid Date`）。
+ * dayjs 内部走固定的正则+日期构造，跨内核结果一致，这个补丁可以彻底去掉。
+ *
+ * 返回值仍是**毫秒时间戳**：下面所有校验都在做 `<` / `>` 的数值比较，
+ * 保持返回值类型不变，diff 才只落在"怎么解析"上。
  */
 function toTimestamp(value: unknown): number | null {
-  if (typeof value !== 'string' || value === '') return null
-  const time = new Date(value.replace(/-/g, '/')).getTime()
-  return Number.isNaN(time) ? null : time
+  const d = parse(value)
+  return d ? d.valueOf() : null
 }
 
-/** 立刻发放的领用结束时间：老项目只禁掉"昨天以前" */
+/** 立刻发放的领用结束时间：老项目只禁掉"昨天以前"（口径见 `isBeforeDaysAgo`） */
 function disablePastDate(time: Date): boolean {
-  return time.getTime() < Date.now() - 24 * 60 * 60 * 1000
+  return isBeforeDaysAgo(time, 1)
 }
 
 /** 使用期限不能早于领用期限（立刻发放按当前时间算，定时发放按领用开始时间算） */
 function disableUseDate(time: Date): boolean {
-  if (form.grantWay === 1) return time.getTime() < Date.now() - 24 * 60 * 60 * 1000
+  if (form.grantWay === 1) return isBeforeDaysAgo(time, 1)
   const start = toTimestamp(form.receiveRange[0])
   return start !== null && time.getTime() < start - 24 * 60 * 60 * 1000
 }

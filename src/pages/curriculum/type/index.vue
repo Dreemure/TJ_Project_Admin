@@ -12,7 +12,7 @@
  *      这里改成父组件受控的 `expandAll` prop（搜索展开、重置收起，行为一致）。
  */
 import { computed, ref } from 'vue'
-import { useRequest } from 'vue-hooks-plus'
+import { useBoolean, useRequest } from 'vue-hooks-plus'
 
 import { getCategoryTree, type CategoryListDTO, type CategoryVO } from '@/api/category'
 import { unwrapData } from '@/api/types'
@@ -25,8 +25,16 @@ definePage({ meta: { title: '课程分类' } })
 
 /** 查询条件（由 Search 子组件透传上来，接口失败时也保持上一次条件不变） */
 const query = ref<CategoryListDTO>({})
-/** 树的展开状态：搜索后展开、重置后收起（对齐老项目） */
-const expandAll = ref(false)
+/**
+ * 树的展开状态：搜索后展开、重置后收起（对齐老项目）。
+ *
+ * 用 `useBoolean` 而不是 `ref(false)`：这个布尔量没有"绑 v-model"的需求（只读给 `TableList`
+ * 当 prop），写入点又只有两个语义明确的动作，`setTrue` / `setFalse` 比裸赋值更难写反；
+ * 返回的 ref 是只读的，顺手挡掉"某处直接赋值把状态改花"这种改错法。
+ * ⚠️ 反过来，凡是需要 `v-model` 的布尔量（弹窗显隐）**不要**用它：只读 ref 绑不上 `v-model`，
+ * 得自己拼 `:model-value` + `@update:model-value`，反而更长。
+ */
+const [expandAll, { setTrue: expandTree, setFalse: collapseTree }] = useBoolean(false)
 
 const { data, loading, run } = useRequest(() => getCategoryTree(query.value), {
   // 显式泛型：TNB/tsgo 下省掉泛型会把 data 推成 {}（见 conventions §4）。
@@ -64,13 +72,13 @@ function handleEdit(row: CategoryVO): void {
 
 function handleSearch(params: CategoryListDTO): void {
   query.value = params
-  expandAll.value = true
+  expandTree()
   run()
 }
 
 function handleReset(): void {
   query.value = {}
-  expandAll.value = false
+  collapseTree()
   run()
 }
 </script>

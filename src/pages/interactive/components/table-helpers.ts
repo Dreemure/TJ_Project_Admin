@@ -4,7 +4,7 @@
  * 放在 `components/` 下：`vite.config.ts` 已把 `**\/components/**` 排除出文件式路由，
  * 该目录不会被当成页面；`.ts` 文件更不会被 vue-router 的扫描器收进路由表。
  */
-import { formatTime } from '@/utils/format'
+import { formatTime } from '@/utils/datetime'
 
 /**
  * `el-table-column` 的 `formatter`：把时间格格式化成 `YYYY.MM.DD HH:mm:ss`。

@@ -29,13 +29,33 @@ import {
   queryCouponByPage,
   type CouponPageVO,
 } from '@/api/marketing'
+import type { SkeletonColumn } from '@/components/skeleton'
 import { unwrapData, type PageDTO } from '@/api/types'
-import { formatDateTime, formatTime } from '@/utils/format'
+import { formatDateTime, formatTime } from '@/utils/datetime'
 
 import Grant from './components/Grant.vue'
 import RedeemLook from './components/RedeemLook.vue'
 
 definePage({ meta: { title: '优惠券管理' } })
+
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ * 顺序与本文件模板里的 `el-table-column` 一一对应：序号 / 优惠券名称 / 优惠券规则 /
+ * 使用范围 / 推广方式 / 使用·领取·发放 / 创建时间 / 领用期限 / 使用期限 / 状态 / 操作。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 80 },
+  { minWidth: 200 },
+  { minWidth: 320 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 180 },
+  { minWidth: 200 },
+  { minWidth: 220 },
+  { minWidth: 220 },
+  { minWidth: 120 },
+  { minWidth: 255 },
+]
 
 const router = useRouter()
 
@@ -234,7 +254,15 @@ async function handleDelete(row: CouponPageVO): Promise<void> {
         <el-button type="primary" @click="handleAdd">新增优惠券</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="rows" border stripe>
+      <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页 / 排序时表格保留旧数据 + v-loading 遮罩，不替换 -->
+      <SkeletonBlock
+        v-if="loading && rows.length === 0"
+        variant="table"
+        :columns="COLUMNS"
+        :rows="query.pageSize"
+      />
+
+      <el-table v-else v-loading="loading" :data="rows" border stripe>
         <el-table-column type="index" label="序号" width="80" align="center" />
         <el-table-column label="优惠券名称" min-width="200">
           <template #default="{ row }">

@@ -15,7 +15,9 @@
  */
 import { computed } from 'vue'
 
-import { decimalsReplenish, formatTimeOrdinary } from '@/utils/format'
+import { decimalsReplenish } from '@/utils/format'
+
+import { formatTimeOrdinary } from '@/utils/datetime'
 import type { OrderDetailAdminVO } from '@/api/order'
 
 const props = defineProps<{

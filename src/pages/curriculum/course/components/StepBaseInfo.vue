@@ -34,6 +34,7 @@ import {
 import { MEDIA_API_PREFIX } from '@/api/prefix'
 import { unwrapData, type ApiResponse, type Id } from '@/api/types'
 import request from '@/utils/request'
+import { endOfDayDefault, isBeforeDaysAgo } from '@/utils/datetime'
 import { validateTextLength } from '@/utils/format'
 
 import type { WizardSaveMode } from '../types'
@@ -106,12 +107,18 @@ const detailCount = computed(() => validateTextLength(form.detail, 500).numVal)
 /** 限时才需要填月数 */
 const isTimeLimit = computed(() => form.validType === '1')
 
-/** 下架时间默认 23:59:59（老项目同样给这个默认时刻） */
-const defaultEndTime = new Date(2000, 2, 1, 23, 59, 59)
+/** 下架时间默认 23:59:59（老项目同样给这个默认时刻，实现在 `@/utils/datetime` 里） */
+const defaultEndTime = endOfDayDefault()
 
-/** 下架时间只能选今天及以后 */
+/**
+ * 下架时间只能选"一天以内"。
+ *
+ * 口径与老项目一致（`getTime() < Date.now() - 86400000`），只是换成 dayjs 实现 ——
+ * 老写法要自己算 86400000，且 `new Date` 对带空格的字符串在不同内核上解析不一致。
+ * ⚠️ 注意这个口径**不是**"早于今天"（详见 `isBeforeDaysAgo` 的注释），保持原样以免改行为。
+ */
 function disabledEndDate(date: Date): boolean {
-  return date.getTime() < Date.now() - 24 * 60 * 60 * 1000
+  return isBeforeDaysAgo(date, 1)
 }
 
 /** 课程名查重：`GET /course/v2/courses/checkName`（编辑时带自身 id，避免和自己重名） */

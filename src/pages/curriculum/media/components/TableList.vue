@@ -15,7 +15,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { deleteMedia, type MediaVO } from '@/api/media'
 import type { Id } from '@/api/types'
-import { formatSeconds, formatTimeOrdinary } from '@/utils/format'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
+import type { SkeletonColumn } from '@/components/skeleton'
+import { formatSeconds, formatTimeOrdinary } from '@/utils/datetime'
 
 import { formatMediaSize } from './format'
 
@@ -27,6 +29,8 @@ defineProps<{
   loading: boolean
   /** 空状态文案（老项目按「是否搜索过」给两套提示语） */
   emptyText: string
+  /** 首屏骨架列宽（与下面的 `el-table-column` 一一对应，由页面提供） */
+  columns: SkeletonColumn[]
 }>()
 
 /**
@@ -90,7 +94,15 @@ async function handleDelete(id: Id): Promise<void> {
 
 <template>
   <div>
-    <el-table v-loading="loading" :data="rows" border stripe @sort-change="handleSortChange">
+    <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页 / 排序 / 切回页签时表格保留旧数据 + v-loading 遮罩 -->
+    <SkeletonBlock
+      v-if="loading && rows.length === 0"
+      variant="table"
+      :columns="columns"
+      :rows="pageSize"
+    />
+
+    <el-table v-else v-loading="loading" :data="rows" border stripe @sort-change="handleSortChange">
       <el-table-column type="index" label="序号" width="80" align="center" />
       <el-table-column label="视频名称" min-width="260" show-overflow-tooltip>
         <template #default="{ row }">{{ row.filename ?? '-' }}</template>

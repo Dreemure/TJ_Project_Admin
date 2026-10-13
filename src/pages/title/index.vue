@@ -32,12 +32,32 @@ import {
   type QuestionPageVO,
 } from '@/api/question'
 import { unwrapData, sameId, type PageDTO } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 import { useUserStore } from '@/stores/user'
-import { formatTime } from '@/utils/format'
+import { formatTime } from '@/utils/datetime'
 
 import TitleDrawer from './components/TitleDrawer.vue'
 
 definePage({ meta: { title: '题目管理' } })
+
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ * 顺序与本文件模板里的 `el-table-column` 一一对应：序号 / 题目名称 / 所属分类 / 类型 /
+ * 难易程度 / 分值 / 引用次数 / 作答次数 / 更新人 / 更新时间 / 操作。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 80 },
+  { minWidth: 300 },
+  { width: 290 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 120 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 200 },
+  { minWidth: 180 },
+]
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -319,7 +339,22 @@ function handleDrawerOpen(row: QuestionPageVO): void {
         </div>
       </div>
 
-      <el-table v-loading="loading" :data="rows" border stripe @sort-change="handleSortChange">
+      <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页 / 排序时表格保留旧数据 + v-loading 遮罩，不替换 -->
+      <SkeletonBlock
+        v-if="loading && rows.length === 0"
+        variant="table"
+        :columns="COLUMNS"
+        :rows="query.pageSize"
+      />
+
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="rows"
+        border
+        stripe
+        @sort-change="handleSortChange"
+      >
         <el-table-column type="index" label="序号" width="80" align="center" />
         <el-table-column label="题目名称" min-width="300">
           <template #default="{ row }">

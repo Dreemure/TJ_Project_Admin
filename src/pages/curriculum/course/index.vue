@@ -17,12 +17,37 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getCoursePage, type CoursePageQuery, type CoursePageVO } from '@/api/course'
 import { unwrapData, type PageDTO } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 
 import Search from './components/Search.vue'
 import TableList from './components/TableList.vue'
 import type { CourseSearchPayload } from './types'
 
 definePage({ meta: { title: '课程管理' } })
+
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ *
+ * 顺序与 `TableList.vue` 一一对应。⚠️ 这张表有两列是**条件列**：
+ * 「报名人数」「课程评分」只在"非待上架"页签显示（`v-if="props.status !== 1"`），
+ * 所以真实列数在 8 / 10 之间变。骨架**固定给 10 列**，是有意的取舍：
+ *   - 按 10 列：待上架页签的骨架比真实表格宽两列（数据到了会收窄）；
+ *   - 按 8 列：另外三个页签的骨架比表格窄（数据到了会变宽）。
+ * 两者都躲不掉，选"多"的那一种 —— 骨架收窄只是少了两条灰块，
+ * 骨架变宽会让整张表横向重排，后者更晃眼。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 100 },
+  { minWidth: 250 },
+  { width: 150 },
+  { minWidth: 150 },
+  { minWidth: 290 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 200 },
+  { width: 200 },
+]
 
 const router = useRouter()
 
@@ -155,6 +180,7 @@ function handleAdd(): void {
         :loading="loading"
         :total="total"
         :status="currentStatus"
+        :columns="COLUMNS"
         :page-no="paging.pageNo"
         :page-size="paging.pageSize"
         @refresh="run"

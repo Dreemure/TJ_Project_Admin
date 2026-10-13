@@ -20,9 +20,28 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getNotePage, hideNote, type NoteAdminPageQuery, type NoteAdminVO } from '@/api/note'
 import { unwrapData, type Id, type PageDTO } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 import { joinChapterSection, tableTimeFormatter } from '../components/table-helpers'
 
 definePage({ meta: { title: '笔记管理' } })
+
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ * 顺序与本文件模板里的 `el-table-column` 一一对应：序号 / 课程名称 / 所属章节 / 笔记内容 /
+ * 笔记作者 / 发布时间 / 引用次数 / 点赞次数 / 状态 / 操作。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 100 },
+  { minWidth: 350 },
+  { width: 350 },
+  { width: 350 },
+  { width: 180 },
+  { minWidth: 220 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 100 },
+  { minWidth: 115 },
+]
 
 const router = useRouter()
 
@@ -164,7 +183,15 @@ async function handleHide(id: Id): Promise<void> {
         <span class="ft-16 ft-wt-600">笔记管理</span>
       </div>
 
-      <el-table v-loading="loading" :data="rows" border stripe>
+      <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页时表格保留上一页数据 + v-loading 遮罩，不替换 -->
+      <SkeletonBlock
+        v-if="loading && rows.length === 0"
+        variant="table"
+        :columns="COLUMNS"
+        :rows="query.pageSize"
+      />
+
+      <el-table v-else v-loading="loading" :data="rows" border stripe>
         <el-table-column type="index" label="序号" align="center" width="100" />
 
         <el-table-column prop="courseName" label="课程名称" min-width="350" />

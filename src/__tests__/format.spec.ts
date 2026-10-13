@@ -1,17 +1,14 @@
 /**
- * 格式化工具单元测试。
+ * 通用格式化工具单元测试（**时间相关已全部搬到 `datetime.spec.ts`**）。
  *
- * 这些函数直接决定表格里显示给运营的数字：**金额单位是分**、时间是后端 `yyyy-MM-dd HH:mm:ss`，
+ * 这些函数直接决定表格里显示给运营的数字：**金额单位是分**、字符串按字节宽度截断，
  * 一旦换算写错，界面上是"看起来正常但差 100 倍"的错误，最难被发现 —— 所以必须锁住。
  */
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  buildShortUUID,
   decimalsReplenish,
-  formatDateTime,
-  formatSeconds,
-  formatTime,
-  formatTimeOrdinary,
   inputNum,
   numLetter,
   removeHTMLTag,
@@ -37,28 +34,6 @@ describe('fenToYuan', () => {
   it('与 decimalsReplenish 口径一致', () => {
     expect(fenToYuan(199900)).toBe('1999.00')
     expect(fenToYuan(null)).toBe('0.00')
-  })
-})
-
-describe('formatTimeOrdinary / formatDateTime', () => {
-  it('把后端时间串格式化成老项目同款（点分隔）', () => {
-    expect(formatTimeOrdinary('2026-10-12 14:03:45')).toBe('2026.10.12 14:03:45')
-    expect(formatDateTime('2026-10-12 14:03:45')).toBe('2026-10-12 14:03:45')
-  })
-
-  it('解析不了返回 null（页面用 ?? 兜底），绝不产出 Invalid Date', () => {
-    expect(formatTimeOrdinary('')).toBeNull()
-    expect(formatTimeOrdinary('not-a-date')).toBeNull()
-    expect(formatTimeOrdinary(null)).toBeNull()
-  })
-})
-
-describe('formatTime（el-table formatter）', () => {
-  it('返回值必须是 string（null 过不了 formatter 的类型）', () => {
-    expect(formatTime({ updateTime: '2026-10-12 14:03:45' }, { property: 'updateTime' })).toBe(
-      '2026.10.12 14:03:45',
-    )
-    expect(formatTime({}, { property: 'updateTime' })).toBe('')
   })
 })
 
@@ -93,9 +68,10 @@ describe('其它小工具', () => {
     expect(removeHTMLTag('<p>你好&nbsp;世界</p>')).toBe('你好 世界')
   })
 
-  it('formatSeconds 输出 HH:mm:ss', () => {
-    expect(formatSeconds(3661)).toBe('01:01:01')
-    expect(formatSeconds(null)).toBe('00:00:00')
+  it('buildShortUUID 带前缀且长度非零', () => {
+    const id = buildShortUUID('upload')
+    expect(id.startsWith('upload_')).toBe(true)
+    expect(id.length).toBeGreaterThan('upload_'.length)
   })
 })
 

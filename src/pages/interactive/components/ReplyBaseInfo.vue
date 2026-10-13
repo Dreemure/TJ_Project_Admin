@@ -14,7 +14,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { hideReply, type ReplyVO } from '@/api/qa'
 import type { Id } from '@/api/types'
-import { formatTimeOrdinary } from '@/utils/format'
+import { formatTimeOrdinary } from '@/utils/datetime'
 
 const props = defineProps<{
   /** 回答详情（来自 `GET /learning/v2/admin/replies/{id}`） */

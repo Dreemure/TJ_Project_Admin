@@ -21,7 +21,7 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getNoteDetail, hideNote, type NoteAdminDetailVO } from '@/api/note'
 import { unwrapData } from '@/api/types'
-import { formatSeconds, formatTimeOrdinary } from '@/utils/format'
+import { formatSeconds, formatTimeOrdinary } from '@/utils/datetime'
 import { joinChapterSection } from '../components/table-helpers'
 
 // 详情页不从菜单进入（菜单是 `src/config/menu.ts` 里的显式表，这里标记只为表明意图）

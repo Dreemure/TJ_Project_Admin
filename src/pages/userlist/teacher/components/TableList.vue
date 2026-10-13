@@ -6,7 +6,10 @@
  * 出题数量 / 注册时间 / 状态 / 操作。岗位与教师介绍都是两行省略号，介绍超过 50 字时用 popover 看全文。
  */
 import type { TeacherPageVO } from '@/api/user'
-import { formatTimeOrdinary } from '@/utils/format'
+import { formatTimeOrdinary } from '@/utils/datetime'
+
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
+import type { SkeletonColumn } from '@/components/skeleton'
 
 import ResetPasswordDialog from '../../components/ResetPasswordDialog.vue'
 import UserAvatar from '../../components/UserAvatar.vue'
@@ -22,6 +25,13 @@ defineProps<{
   pageNo: number
   /** 每页条数（父级 `query.pageSize`） */
   pageSize: number
+  /**
+   * 首屏骨架列宽（与下面的 `el-table-column` 一一对应，由页面提供）。
+   *
+   * 放在页面而不是这里：列宽在模板里是写死的，只有页面同时掌握"真实表格"和"骨架"
+   * 两边的列定义，才能保证加列 / 改宽度时不会只改一边（详见 `order/index.vue`）。
+   */
+  columns: SkeletonColumn[]
 }>()
 
 const emit = defineEmits<{
@@ -51,7 +61,15 @@ const {
 </script>
 
 <template>
-  <el-table v-loading="loading" :data="list" border stripe>
+  <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页时表格保留上一页数据 + v-loading 遮罩，不替换 -->
+  <SkeletonBlock
+    v-if="loading && list.length === 0"
+    variant="table"
+    :columns="columns"
+    :rows="pageSize"
+  />
+
+  <el-table v-else v-loading="loading" :data="list" border stripe>
     <el-table-column type="index" label="序号" width="100" align="center" />
 
     <el-table-column label="教师名称" min-width="240">
@@ -91,7 +109,7 @@ const {
     <el-table-column prop="courseAmount" label="负责课程数量" min-width="150" />
     <el-table-column prop="examQuestionAmount" label="出题数量" min-width="150" />
     <!-- 老项目用 `:formatter="formatTime"`，但 `utils/format.ts` 的 `formatTime` 签名是给旧版
-         el-table 写的，与当前 Element Plus 的 formatter 类型对不上，这里直接在插槽里格式化。 -->
+           el-table 写的，与当前 Element Plus 的 formatter 类型对不上，这里直接在插槽里格式化。 -->
     <el-table-column label="注册时间" min-width="220">
       <template #default="{ row }">{{ formatTimeOrdinary(row.createTime) ?? '-' }}</template>
     </el-table-column>

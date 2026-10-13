@@ -13,7 +13,7 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { deleteCategory, disableOrEnableCategory, type CategoryVO } from '@/api/category'
-import { formatTimeOrdinary } from '@/utils/format'
+import { formatTimeOrdinary } from '@/utils/datetime'
 
 defineProps<{
   /** 分类树数据 */

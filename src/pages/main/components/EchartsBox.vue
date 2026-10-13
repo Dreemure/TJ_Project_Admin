@@ -14,6 +14,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import * as echarts from 'echarts/core'
 import type { EChartsType } from 'echarts/core'
 
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import type { ChartOption } from './chart-options'
 
 const props = withDefaults(
@@ -24,8 +25,15 @@ const props = withDefaults(
     height?: string
     /** 空状态文案 */
     emptyText?: string
+    /**
+     * 是否正在取数。
+     *
+     * 为什么必须有这个 prop：`option` 为 `null` 有两种含义 —— "还在加载"和"确实没数据"，
+     * 容器自己分不出来。不传的话加载期间会先显示「暂无数据」再换成图表（"闪空态"）。
+     */
+    loading?: boolean
   }>(),
-  { height: '380px', emptyText: '暂无数据' },
+  { height: '380px', emptyText: '暂无数据', loading: false },
 )
 
 const chartRef = ref<HTMLDivElement | null>(null)
@@ -94,10 +102,17 @@ watch(
 </script>
 
 <template>
-  <el-empty v-if="!option" :description="emptyText" :image-size="90" />
-  <div v-else ref="chartRef" class="echarts-box" :style="{ height }" />
+  <!--
+    三种状态按顺序判定，顺序不能换：
+      1. 有 option → 画图；
+      2. 没有 option 但 loading → 图表骨架（高度与真实图表一致，加载完不会跳）；
+      3. 其余 → 空状态。
+    如果先判空状态，加载期间就会闪一下「暂无数据」—— 这是后台页面最常见的"假空态"。
+  -->
+  <div v-if="option" ref="chartRef" class="echarts-box" :style="{ height }" />
+  <SkeletonBlock v-else-if="loading" variant="chart" :height="height" />
+  <el-empty v-else :description="emptyText" :image-size="90" />
 </template>
-
 <style lang="scss" scoped>
 /* 写样式块的原因：容器要占满父级宽度，放在栅格里被压成 0 宽时 ECharts 会画不出来 */
 .echarts-box {

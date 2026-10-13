@@ -19,7 +19,8 @@ import {
   type CouponDetailVO,
 } from '@/api/marketing'
 import { unwrapData } from '@/api/types'
-import { formatDateTime } from '@/utils/format'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
+import { formatDateTime } from '@/utils/datetime'
 
 definePage({ meta: { title: '详情' } })
 
@@ -65,8 +66,11 @@ function handleBack(): void {
 
 <template>
   <div>
-    <div v-loading="loading" class="page-card">
-      <template v-if="detail">
+    <div class="page-card">
+      <!-- 加载中给骨架（3 行基本信息 + 3 行推广方式），而不是"空白卡片 + v-loading 遮罩" -->
+      <SkeletonBlock v-if="loading && !detail" variant="descriptions" :rows="6" :column-count="1" />
+
+      <template v-else-if="detail">
         <h3 class="ft-16 ft-wt-600 marg-bt-15">优惠券基本信息</h3>
         <div class="detail-row">
           <span class="detail-label">优惠券名称</span>

@@ -25,7 +25,8 @@ import {
   type OrderDetailPageVO,
 } from '@/api/order'
 import { unwrapData, type PageDTO } from '@/api/types'
-import { formatYear } from '@/utils/format'
+import type { SkeletonColumn } from '@/components/skeleton'
+import { formatYear } from '@/utils/datetime'
 
 import SearchForm from './components/SearchForm.vue'
 import TableList from './components/TableList.vue'
@@ -35,6 +36,34 @@ definePage({
     title: '订单管理',
   },
 })
+
+/**
+ * 表格列宽（**唯一事实来源**）。
+ *
+ * 为什么要在这里再列一遍列宽：首屏骨架必须和真实表格**列对齐**，否则数据到了会整块横移。
+ * `el-table-column` 是声明式模板（含大量 `#default` 插槽），把它改成数据驱动是高风险重构；
+ * 所以退一步 —— 把"有多少列、每列多宽"抽成这个数组，同时喂给
+ * `TableList.vue` 的 `el-table-column` 和 `SkeletonBlock` 的 `columns`。
+ * 加列 / 改列宽时**两边一起改**（顺序、宽度都要一致），这是这个方案唯一的成本。
+ *
+ * 顺序与 `TableList.vue` 一一对应：
+ * 序号 / 子订单ID / 总订单ID / 学员昵称 / 学员手机号 / 实付金额 / 订单金额 /
+ * 订单状态 / 退款状态 / 支付方式 / 下单时间 / 操作。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 80 },
+  { minWidth: 210 },
+  { minWidth: 210 },
+  { width: 150 },
+  { minWidth: 140 },
+  { minWidth: 120 },
+  { minWidth: 120 },
+  { minWidth: 110 },
+  { minWidth: 120 },
+  { minWidth: 110 },
+  { minWidth: 170 },
+  { width: 90 },
+]
 
 const router = useRouter()
 
@@ -150,9 +179,14 @@ function handleDetail(id: string | number): void {
         <span class="ft-16 ft-wt-600">订单管理</span>
       </div>
 
+      <!--
+        首屏骨架由 `TableList` 自己渲染（它才知道表格有多少列、每页多少行）。
+        这里只把列宽描述传下去 —— 表格与骨架共用同一份，改列宽时不会各改各的。
+      -->
       <TableList
         :rows="rows"
         :total="total"
+        :columns="COLUMNS"
         :page-no="query.pageNo ?? 1"
         :page-size="query.pageSize ?? 10"
         :loading="loading"

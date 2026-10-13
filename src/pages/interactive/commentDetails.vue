@@ -20,6 +20,7 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getReplyDetail, getReplyPage, type ReplyPageQuery, type ReplyVO } from '@/api/qa'
 import { sameId, unwrapData, type Id, type PageDTO } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import CommentTable from './components/CommentTable.vue'
 import ReplyBaseInfo from './components/ReplyBaseInfo.vue'
 import ReplyDialog from './components/ReplyDialog.vue'
@@ -153,8 +154,10 @@ function handleBack(): void {
       @reply="handleComment"
       @like="handleBaseLike"
     />
-    <div v-else v-loading="replyLoading" class="page-card min-h-140px">
-      <el-empty v-if="!replyLoading" description="未获取到回答信息" />
+    <div v-else class="page-card">
+      <!-- 回答信息：加载中给骨架，不要"空白卡片 + 转圈"（原因同 interactive/details.vue） -->
+      <SkeletonBlock v-if="replyLoading" variant="descriptions" :rows="4" :column-count="2" />
+      <el-empty v-else description="未获取到回答信息" />
     </div>
 
     <!-- 评论列表 -->

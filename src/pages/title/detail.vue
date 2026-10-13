@@ -25,7 +25,8 @@ import {
   type QuestionDetailVO,
 } from '@/api/question'
 import { unwrapData } from '@/api/types'
-import { formatDateTime, numLetter } from '@/utils/format'
+import { numLetter } from '@/utils/format'
+import { formatDateTime } from '@/utils/datetime'
 
 definePage({ meta: { title: '题目详情' } })
 

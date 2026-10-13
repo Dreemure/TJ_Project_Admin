@@ -22,6 +22,7 @@ import {
   type ReplyVO,
 } from '@/api/qa'
 import { sameId, unwrapData, type Id, type PageDTO } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import QuestionBaseInfo from './components/QuestionBaseInfo.vue'
 import ReplyDialog from './components/ReplyDialog.vue'
 import ReplyTable from './components/ReplyTable.vue'
@@ -135,15 +136,20 @@ function handleBack(): void {
   </div>
 
   <div v-else>
-    <!-- 问题信息：数据没到时用 loading + 空状态兜底，不渲染半截详情 -->
+    <!--
+      问题信息：数据没到时给骨架（而不是 `v-loading` + 空状态）。
+      ⚠️ 原来的 `v-else v-loading` + `v-if="!questionLoading"` 空状态写法在加载期间**什么都不显示**
+      （一块 140px 的空白 + 转圈），换成骨架后卡片高度与真实内容接近，回答列表到达时不会上下跳。
+    -->
     <QuestionBaseInfo
       v-if="question"
       :data="question"
       @reply="handleReply()"
       @updated="handleChanged"
     />
-    <div v-else v-loading="questionLoading" class="page-card min-h-140px">
-      <el-empty v-if="!questionLoading" description="未获取到问题信息" />
+    <div v-else class="page-card">
+      <SkeletonBlock v-if="questionLoading" variant="descriptions" :rows="4" :column-count="2" />
+      <el-empty v-else description="未获取到问题信息" />
     </div>
 
     <!-- 回答列表 -->

@@ -14,10 +14,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { useBoolean } from 'vue-hooks-plus'
 
 import { getCurrentUser, updateCurrentUser, type UserDTO, type UserInfo } from '@/api/user'
 import { useUserStore } from '@/stores/user'
-import { formatTimeOrdinary } from '@/utils/format'
+import { formatTimeOrdinary } from '@/utils/datetime'
 
 definePage({ meta: { title: '个人中心' } })
 
@@ -61,7 +62,16 @@ const formRef = ref<FormInstance>()
 const passwordFormRef = ref<FormInstance>()
 const submitting = ref(false)
 const refreshing = ref(false)
-const showPassword = ref(false)
+
+/**
+ * 「修改密码」区的显隐。
+ *
+ * 用 `useBoolean` 而不是 `ref(false)`：它是纯开关（读 5 处、写 2 处），`toggle` / `setFalse`
+ * 把"点链接切换"和"保存成功后收起"两种意图分开写；只读 ref 也挡住了直接赋值。
+ * ⚠️ `submitting` / `refreshing` 这两个就保持 `ref(false)`：它们要按请求结果分别置位，
+ * 用 `useBoolean` 只会多一层包装，不减少任何重复。
+ */
+const [showPassword, { toggle: togglePassword, setFalse: hidePassword }] = useBoolean(false)
 
 const profile = reactive<ProfileForm>({
   email: '',
@@ -224,7 +234,7 @@ async function handleSubmit(): Promise<void> {
     pwd.oldPassword = ''
     pwd.password = ''
     pwd.checkPassword = ''
-    showPassword.value = false
+    hidePassword()
     await loadProfile(false)
   } catch {
     // 拦截器已提示（老项目这里还会再弹一次后端 msg，属于重复提示）
@@ -312,7 +322,7 @@ function handleCancel(): void {
               />
             </el-form-item>
             <el-form-item label="密码：">
-              <el-button link type="primary" @click="showPassword = !showPassword">
+              <el-button link type="primary" @click="togglePassword">
                 {{ showPassword ? '取消修改密码' : '修改密码' }}
               </el-button>
             </el-form-item>

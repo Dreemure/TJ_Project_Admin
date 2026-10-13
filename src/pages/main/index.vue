@@ -14,7 +14,6 @@
  * （见 `src/api/data.ts` 文件头），所以每张卡片、每张图都必须能优雅降级。
  */
 import { computed, ref } from 'vue'
-import dayjs from 'dayjs'
 import { useRequest } from 'vue-hooks-plus'
 
 import {
@@ -25,7 +24,8 @@ import {
   type Top10DataVO,
 } from '@/api/data'
 import { unwrapData } from '@/api/types'
-import { decimalsReplenish, formatTimeOrdinary } from '@/utils/format'
+import { lastFullHour, formatTimeOrdinary } from '@/utils/datetime'
+import { decimalsReplenish } from '@/utils/format'
 import BoardChart from './components/BoardChart.vue'
 import EchartsBox from './components/EchartsBox.vue'
 import {
@@ -70,9 +70,9 @@ const {
 // 声明，而不是按 formatResult 之后的数据声明（源码里就是 `state.data = initialData` 原样赋值），写了必定 TS2769。
 // 兜底放在下面的 `hasTodayData` / `statCards` 里：请求失败时 data 是 undefined，卡片显示 `--`。
 
-/** 更新时间：老项目取「上一个整点」（`hour - 1`，0 点回退到前一天 23 点），formatTimeOrdinary 给 `YYYY.MM.DD HH:mm:ss` */
+/** 更新时间：取「上一个整点」（口径搬进 `@/utils/datetime` 的 `lastFullHour`），格式 `YYYY.MM.DD HH:mm:ss` */
 function formatUpdateTime(): string {
-  return formatTimeOrdinary(dayjs().subtract(1, 'hour').startOf('hour').toDate()) ?? '-'
+  return formatTimeOrdinary(lastFullHour().toDate()) ?? '-'
 }
 
 const updateTime = ref<string>(formatUpdateTime())
@@ -224,15 +224,25 @@ const rankOption = computed(() => buildCourseRankOption(topList.value, topMetric
         </template>
       </el-table>
 
-      <!-- 两张图表跟着榜单走；loading 期间盖一层遮罩，避免先闪一下"暂无数据" -->
-      <div v-loading="top10Loading" class="mt-15px grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <!-- 两张图表跟着榜单走；`loading` 透给容器渲染图表骨架（先闪「暂无数据」再出图是最常见的假空态） -->
+      <div class="mt-15px grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div>
           <div class="ft-14 ft-cl-2 marg-bt-10">课程分类占比（{{ topMetricLabel }}）</div>
-          <EchartsBox :option="pieOption" height="320px" empty-text="暂无分类数据" />
+          <EchartsBox
+            :option="pieOption"
+            :loading="top10Loading"
+            height="320px"
+            empty-text="暂无分类数据"
+          />
         </div>
         <div>
           <div class="ft-14 ft-cl-2 marg-bt-10">课程TOP10（{{ topMetricLabel }}）</div>
-          <EchartsBox :option="rankOption" height="320px" empty-text="暂无课程数据" />
+          <EchartsBox
+            :option="rankOption"
+            :loading="top10Loading"
+            height="320px"
+            empty-text="暂无课程数据"
+          />
         </div>
       </div>
     </div>

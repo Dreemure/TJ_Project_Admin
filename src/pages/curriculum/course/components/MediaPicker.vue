@@ -17,7 +17,7 @@ import { useRequest } from 'vue-hooks-plus'
 import { MEDIA_API_PREFIX } from '@/api/prefix'
 import { unwrapData, type ApiResponse, type Id, type PageDTO, type PageQuery } from '@/api/types'
 import request from '@/utils/request'
-import { formatSeconds, formatTimeOrdinary } from '@/utils/format'
+import { formatSeconds, formatTimeOrdinary } from '@/utils/datetime'
 
 /** `MediaVO`：媒资列表行（后端 `tj-media`） */
 interface MediaVO {

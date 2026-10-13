@@ -11,62 +11,43 @@
  *   - 老项目模板里"删除"动作是注释掉的，且后端也没有删除用户的接口，所以本项目没有删除按钮；
  *   - 老项目提交 `type: 1`（后端 `UserType.STAFF = 1`），这个是对的，见 `@/api/user` 的 `USER_TYPE`。
  */
-import { computed, ref } from 'vue'
-import { useRequest } from 'vue-hooks-plus'
+import { ref } from 'vue'
 
-import { getStaffPage, type StaffVO, type UserPageQuery } from '@/api/user'
-import { unwrapData, type Id, type PageDTO } from '@/api/types'
+import { getStaffPage, type StaffVO } from '@/api/user'
+import type { Id } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 
-import { buildUserPageParams } from '../components/query'
+import { useUserPage } from '../components/use-user-page'
 import Edit from './components/edit.vue'
 import Search from './components/Search.vue'
 import TableList from './components/TableList.vue'
 
 definePage({ meta: { title: '后台用户管理' } })
 
-const query = ref<UserPageQuery>({ pageNo: 1, pageSize: 10 })
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ * 顺序与 `components/TableList.vue` 里的 `el-table-column` 一一对应。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 100 },
+  { minWidth: 240 },
+  { minWidth: 160 },
+  { minWidth: 150 },
+  { minWidth: 220 },
+  { minWidth: 120 },
+  { width: 190 },
+]
 
 /**
- * 渲染数据统一走 `useRequest`。
- *
- * ⚠️ 同 `student/index.vue`：vue-hooks-plus 2.x 的 `initialData` 按服务端原始返回声明，
- * 与 `formatResult` 搭配会 `TS2769`，所以默认值只在 `rows` / `total` 里兜底。
+ * 列表取数：与 `student/index.vue`、`teacher/index.vue` 共用同一份实现
+ * （`query` / `rows` / `total` / `loading` + 五个分页回调，说明见 `../components/use-user-page.ts`）。
  */
-const { data, loading, run } = useRequest(() => getStaffPage(buildUserPageParams(query.value)), {
-  formatResult: unwrapData<PageDTO<StaffVO>>,
-})
-
-const rows = computed<StaffVO[]>(() => data.value?.list ?? [])
-const total = computed<number>(() => data.value?.total ?? 0)
+const { query, rows, total, loading, refresh, search, reset, changePage, changeSize } =
+  useUserPage(getStaffPage)
 
 /** 新增 / 编辑共用一个弹窗：`editId` 为 null 就是新增 */
 const editVisible = ref(false)
 const editId = ref<Id | null>(null)
-
-function handleRefresh(): void {
-  void run()
-}
-
-function handleSearch(): void {
-  query.value.pageNo = 1
-  handleRefresh()
-}
-
-function handleReset(): void {
-  query.value = { pageNo: 1, pageSize: query.value.pageSize ?? 10 }
-  handleRefresh()
-}
-
-function handlePageChange(page: number): void {
-  query.value.pageNo = page
-  handleRefresh()
-}
-
-function handleSizeChange(size: number): void {
-  query.value.pageSize = size
-  query.value.pageNo = 1
-  handleRefresh()
-}
 
 function handleAdd(): void {
   editId.value = null
@@ -82,7 +63,7 @@ function handleEdit(row: StaffVO): void {
 <template>
   <div>
     <div class="page-card query-form">
-      <Search v-model="query" :loading="loading" @search="handleSearch" @reset="handleReset" />
+      <Search v-model="query" :loading="loading" @search="search" @reset="reset" />
     </div>
 
     <div class="page-card">
@@ -94,16 +75,17 @@ function handleEdit(row: StaffVO): void {
       <TableList
         :list="rows"
         :loading="loading"
+        :columns="COLUMNS"
         :total="total"
         :page-no="query.pageNo ?? 1"
         :page-size="query.pageSize ?? 10"
-        @refresh="handleRefresh"
+        @refresh="refresh"
         @edit="handleEdit"
-        @page-change="handlePageChange"
-        @size-change="handleSizeChange"
+        @page-change="changePage"
+        @size-change="changeSize"
       />
     </div>
 
-    <Edit v-model="editVisible" :user-id="editId" @success="handleRefresh" />
+    <Edit v-model="editVisible" :user-id="editId" @success="refresh" />
   </div>
 </template>

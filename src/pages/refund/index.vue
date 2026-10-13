@@ -21,6 +21,7 @@ import {
   type RefundApplyPageVO,
 } from '@/api/refund'
 import { unwrapData, type PageDTO } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 
 import SearchForm from './components/SearchForm.vue'
 import TableList from './components/TableList.vue'
@@ -30,6 +31,27 @@ definePage({
     title: '退款管理',
   },
 })
+
+/**
+ * 表格列宽（首屏骨架与真实表格共用，见 `order/index.vue` 里同一段注释的详细说明）。
+ * 顺序与 `TableList.vue` 一一对应：序号 / 退款ID / 子订单ID / 总订单ID / 退款金额 /
+ * 申请人 / 申请人手机号 / 状态 / 申请时间 / 处理人 / 处理时间 / 退款时间 / 操作。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 80 },
+  { minWidth: 210 },
+  { minWidth: 210 },
+  { minWidth: 210 },
+  { width: 120 },
+  { width: 130 },
+  { minWidth: 140 },
+  { minWidth: 120 },
+  { minWidth: 170 },
+  { width: 130 },
+  { minWidth: 170 },
+  { minWidth: 170 },
+  { width: 90 },
+]
 
 const router = useRouter()
 
@@ -122,6 +144,7 @@ function handleDetail(id: string | number): void {
       <TableList
         :rows="rows"
         :total="total"
+        :columns="COLUMNS"
         :page-no="query.pageNo ?? 1"
         :page-size="query.pageSize ?? 10"
         :loading="loading"

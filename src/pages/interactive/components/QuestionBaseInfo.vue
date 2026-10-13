@@ -11,7 +11,7 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { hideQuestion, type QuestionAdminVO } from '@/api/qa'
-import { formatTimeOrdinary } from '@/utils/format'
+import { formatTimeOrdinary } from '@/utils/datetime'
 import { joinChapterSection } from './table-helpers'
 
 const props = defineProps<{

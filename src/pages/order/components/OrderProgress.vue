@@ -14,7 +14,7 @@
 import { computed } from 'vue'
 
 import { refundStatusLabelMap, type OrderProgressNodeVO } from '@/api/order'
-import { formatTimeOrdinary } from '@/utils/format'
+import { formatTimeOrdinary } from '@/utils/datetime'
 
 const props = defineProps<{
   status?: number

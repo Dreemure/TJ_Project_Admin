@@ -25,7 +25,10 @@ import {
   upShelf,
   type CoursePageVO,
 } from '@/api/course'
-import { decimalsReplenish, formatTimeOrdinary } from '@/utils/format'
+import { decimalsReplenish } from '@/utils/format'
+import { formatTimeOrdinary, isBeforeNow } from '@/utils/datetime'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
+import type { SkeletonColumn } from '@/components/skeleton'
 
 const props = defineProps<{
   /** 列表数据 */
@@ -36,6 +39,8 @@ const props = defineProps<{
   total: number
   /** 当前页签对应的课程状态：1 待上架 / 2 已上架 / 3 已下架 / 4 已完结 */
   status: number
+  /** 首屏骨架列宽（与下面的 `el-table-column` 一一对应，由页面提供） */
+  columns: SkeletonColumn[]
   /** 当前页 */
   pageNo: number
   /** 每页条数 */
@@ -94,8 +99,10 @@ function handleEdit(row: CoursePageVO): void {
  *   3. 确认后按页签决定调 `upShelf` 还是 `downShelf`。
  */
 async function handleShelfToggle(row: CoursePageVO): Promise<void> {
-  const endTime = row.purchaseEndTime ? new Date(row.purchaseEndTime).getTime() : Number.NaN
-  if (!Number.isNaN(endTime) && endTime < Date.now()) {
+  // 原来是 `new Date(row.purchaseEndTime).getTime() < Date.now()`：`new Date('')` 得到 NaN
+  // （靠 `!Number.isNaN` 兜住），且不同内核对 `yyyy-MM-dd HH:mm:ss` 带空格的解析行为不一致。
+  // 换成 dayjs 后解析与比较都只有一个口径，`isBeforeNow` 对不可解析的值返回 false（视作未过期）。
+  if (isBeforeNow(row.purchaseEndTime)) {
     ElMessage.error('下架时间需要晚于当前时间')
     return
   }
@@ -161,7 +168,15 @@ async function handleDelete(row: CoursePageVO): Promise<void> {
 
 <template>
   <div>
-    <el-table v-loading="loading" :data="rows" row-key="id" border stripe>
+    <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页 / 切页签时表格保留旧数据 + v-loading 遮罩 -->
+    <SkeletonBlock
+      v-if="loading && rows.length === 0"
+      variant="table"
+      :columns="columns"
+      :rows="pageSize"
+    />
+
+    <el-table v-else v-loading="loading" :data="rows" row-key="id" border stripe>
       <el-table-column type="index" label="序号" width="100" align="center" />
 
       <el-table-column label="课程名称" min-width="250">

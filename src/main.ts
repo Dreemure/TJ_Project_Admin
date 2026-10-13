@@ -1,11 +1,14 @@
-import dayjs from 'dayjs'
-import duration from 'dayjs/plugin/duration'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { createApp } from 'vue'
 
 import App from './App.vue'
 import router from './router'
+// 时间工具：**必须在这里被引入**。dayjs 的插件（duration）与语言包（zh-cn）是
+// 「import 即注册」的模块级副作用，注册在 `utils/datetime.ts` 里；本文件在任何页面之前，
+// 引入它就等于在应用启动时完成注册。这样 `utils/datetime.ts` 是唯一 import dayjs 的地方，
+// 不会出现"某个页面单独 import dayjs 却忘了 extend(duration)"的运行时 undefined。
+import './utils/datetime'
 
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
@@ -35,11 +38,6 @@ import './assets/base.scss'
 import './assets/element/index.scss'
 // 路由守卫（登录校验 + 顶部进度条 + 文档标题），必须在 router 之后引入
 import './permission'
-
-// dayjs 插件与语言包：日期格式化统一走 dayjs（老项目手写 `time()`）
-dayjs.extend(duration)
-import 'dayjs/locale/zh-cn'
-dayjs.locale('zh-cn')
 
 const app = createApp(App)
 const pinia = createPinia()

@@ -14,6 +14,7 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { formatCorrectAnswer, queryQuestionById, type QuestionDetailVO } from '@/api/question'
 import { unwrapData } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { numLetter } from '@/utils/format'
 
 const props = defineProps<{
@@ -54,7 +55,7 @@ watch(
 
 <template>
   <el-drawer v-model="visible" title="题目信息" size="45%">
-    <div v-loading="loading" class="drawer-body">
+    <div class="drawer-body">
       <template v-if="detail">
         <h4 class="ft-16 ft-wt-600 marg-bt-15">{{ detail.name }}</h4>
         <ul v-if="options.length > 0" class="option-list">
@@ -71,6 +72,15 @@ watch(
           <span>{{ analysisText }}</span>
         </p>
       </template>
+
+      <!--
+        首屏骨架：抽屉是"点开就看"的场景，`v-loading` 的转圈遮罩在空白抽屉上很突兀，
+        用骨架先把「题干 + 若干选项 + 两行信息」的位置占住，视觉上更接近"内容马上就出来"。
+        注意这里**不能**沿用原来的 `v-else` 空状态 —— 它在 loading 期间就会渲染，
+        会先闪一下"暂无题目详情"再被遮罩盖住。
+      -->
+      <SkeletonBlock v-else-if="loading" variant="card" :rows="5" />
+
       <el-empty v-else description="暂无题目详情" />
     </div>
 

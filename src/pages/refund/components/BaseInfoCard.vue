@@ -16,7 +16,8 @@
 import { computed } from 'vue'
 
 import type { RefundApplyVO } from '@/api/refund'
-import { decimalsReplenish, formatTimeOrdinary } from '@/utils/format'
+import { decimalsReplenish } from '@/utils/format'
+import { formatTimeOrdinary } from '@/utils/datetime'
 
 const props = defineProps<{
   detail?: RefundApplyVO

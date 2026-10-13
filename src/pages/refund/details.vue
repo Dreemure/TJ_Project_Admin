@@ -20,6 +20,7 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getRefundDetail, type RefundApplyVO } from '@/api/refund'
 import { unwrapData } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 
 import AllApprovedDialog from './components/AllApprovedDialog.vue'
 import ApprovalPanel from './components/ApprovalPanel.vue'
@@ -102,7 +103,19 @@ function handleApproved(): void {
 
     <template v-else>
       <div class="page-card">
-        <BaseInfoCard :detail="detail" :loading="loading" />
+        <!--
+          加载中给骨架，而不是"空卡片 + v-loading 遮罩"：
+          详情页是"点进来就要看"的场景，遮罩在空白卡片上是纯粹的等待感。
+          `columnCount` 与下面 `BaseInfoCard` 里 `el-descriptions` 的 `:column` 对齐，
+          这样数据到达时不会从 2 列跳成 3 列。
+        -->
+        <SkeletonBlock
+          v-if="loading && !detail"
+          variant="descriptions"
+          :rows="4"
+          :column-count="3"
+        />
+        <BaseInfoCard v-else :detail="detail" :loading="loading" />
       </div>
 
       <div class="page-card">

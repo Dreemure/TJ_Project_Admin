@@ -24,7 +24,7 @@ import {
   type CourseTeacherVO,
 } from '@/api/course'
 import { fenToYuan, sameId } from '@/api/types'
-import { formatDateTime, formatSeconds } from '@/utils/format'
+import { formatDateTime, formatSeconds } from '@/utils/datetime'
 
 definePage({
   meta: {

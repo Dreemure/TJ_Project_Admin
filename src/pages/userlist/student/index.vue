@@ -10,66 +10,44 @@
  *   - 老项目把详情拉到父级再用 `add.value.photoImg = ...` 反向写子组件，这里详情由弹窗自己按 id 拉；
  *   - 老项目分页器 `v-if="total >= 10"`，本项目统一 `total > 0`（否则 1~9 条时看不到总数）。
  */
-import { computed, ref } from 'vue'
-import { useRequest } from 'vue-hooks-plus'
+import { ref } from 'vue'
 
-import { getStudentPage, type StudentPageVO, type UserPageQuery } from '@/api/user'
-import { unwrapData, type Id, type PageDTO } from '@/api/types'
+import { getStudentPage, type StudentPageVO } from '@/api/user'
+import type { Id } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 
-import { buildUserPageParams } from '../components/query'
+import { useUserPage } from '../components/use-user-page'
 import Edit from './components/edit.vue'
 import Search from './components/Search.vue'
 import TableList from './components/TableList.vue'
 
 definePage({ meta: { title: '学员管理' } })
 
-/** 查询条件：分页参数必须是 `pageNo` / `pageSize`（老项目的 `page` 会被后端忽略） */
-const query = ref<UserPageQuery>({ pageNo: 1, pageSize: 10 })
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ * 顺序与 `components/TableList.vue` 里的 `el-table-column` 一一对应。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 100 },
+  { minWidth: 240 },
+  { minWidth: 160 },
+  { minWidth: 100 },
+  { minWidth: 180 },
+  { minWidth: 220 },
+  { minWidth: 120 },
+  { width: 190 },
+]
 
 /**
- * 渲染数据统一走 `useRequest`（自动 loading + 重新取数）。
- *
- * ⚠️ 这里**不能**写 `initialData: { total: 0, pages: 0, list: [] }`：vue-hooks-plus 2.x 的
- * `initialData` 是按**服务端原始返回**（`ApiResponse<PageDTO<T>>`）声明的，不是按 `formatResult`
- * 之后的数据声明的，写了必定 `TS2769 No overload matches this call`。
- * 兜底改在下面的 `rows` / `total` 里做：后端不可用时就是空表 + 0 条，不白屏。
+ * 列表取数：`query` / `rows` / `total` / `loading` 与五个分页回调全部来自共用组合式函数
+ * （与教师、后台用户两个页面同一份实现，说明见 `../components/use-user-page.ts`）。
  */
-const { data, loading, run } = useRequest(() => getStudentPage(buildUserPageParams(query.value)), {
-  formatResult: unwrapData<PageDTO<StudentPageVO>>,
-})
-
-const rows = computed<StudentPageVO[]>(() => data.value?.list ?? [])
-const total = computed<number>(() => data.value?.total ?? 0)
+const { query, rows, total, loading, refresh, search, reset, changePage, changeSize } =
+  useUserPage(getStudentPage)
 
 /** 编辑弹窗：只传 id，详情在弹窗里拉 */
 const editVisible = ref(false)
 const editId = ref<Id | null>(null)
-
-function handleRefresh(): void {
-  void run()
-}
-
-function handleSearch(): void {
-  query.value.pageNo = 1
-  handleRefresh()
-}
-
-/** 重置：清空筛选条件并回到第一页（保留每页条数，与老项目 `resetFields` 效果一致） */
-function handleReset(): void {
-  query.value = { pageNo: 1, pageSize: query.value.pageSize ?? 10 }
-  handleRefresh()
-}
-
-function handlePageChange(page: number): void {
-  query.value.pageNo = page
-  handleRefresh()
-}
-
-function handleSizeChange(size: number): void {
-  query.value.pageSize = size
-  query.value.pageNo = 1
-  handleRefresh()
-}
 
 function handleEdit(row: StudentPageVO): void {
   editId.value = row.id
@@ -80,7 +58,7 @@ function handleEdit(row: StudentPageVO): void {
 <template>
   <div>
     <div class="page-card query-form">
-      <Search v-model="query" :loading="loading" @search="handleSearch" @reset="handleReset" />
+      <Search v-model="query" :loading="loading" @search="search" @reset="reset" />
     </div>
 
     <div class="page-card">
@@ -91,17 +69,18 @@ function handleEdit(row: StudentPageVO): void {
       <TableList
         :list="rows"
         :loading="loading"
+        :columns="COLUMNS"
         :total="total"
         :page-no="query.pageNo ?? 1"
         :page-size="query.pageSize ?? 10"
-        @refresh="handleRefresh"
+        @refresh="refresh"
         @edit="handleEdit"
-        @page-change="handlePageChange"
-        @size-change="handleSizeChange"
+        @page-change="changePage"
+        @size-change="changeSize"
       />
     </div>
 
     <!-- 编辑学员信息：老项目没有"新增学员"入口（学员只会自己注册），这里保持一致 -->
-    <Edit v-model="editVisible" :user-id="editId" @success="handleRefresh" />
+    <Edit v-model="editVisible" :user-id="editId" @success="refresh" />
   </div>
 </template>

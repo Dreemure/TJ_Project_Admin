@@ -36,14 +36,13 @@ const option = computed(() => (data.value ? buildBoardOption(data.value, props.t
 </script>
 
 <template>
-  <div v-loading="loading">
-    <EchartsBox v-if="option" :option="option" :height="height ?? '380px'" />
-    <!-- 加载中占位：保持高度，切换 tab 时卡片不会抖 -->
-    <div v-else-if="loading" :style="{ height: height ?? '380px' }" />
-    <el-empty
-      v-else
-      description="暂无看板数据（后端统计任务未接入，接口返回的是空系列）"
-      :image-size="90"
+  <div>
+    <!-- loading 直接透给容器：由它决定"画图 / 骨架 / 空状态"，三种状态的判定顺序见 EchartsBox -->
+    <EchartsBox
+      :option="option"
+      :loading="loading"
+      :height="height ?? '380px'"
+      empty-text="暂无看板数据（后端统计任务未接入，接口返回的是空系列）"
     />
   </div>
 </template>

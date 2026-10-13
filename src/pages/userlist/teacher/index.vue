@@ -12,62 +12,46 @@
  *   - 老项目教师提交 `type: 3`（`UserType.TEACHER = 3`），这个是对的，见 `@/api/user` 的 `USER_TYPE`；
  *   - 老项目成功提示不统一（新增 `新增成功!`、编辑 `教师账号信息修改成功!`），这里逐字保留。
  */
-import { computed, ref } from 'vue'
-import { useRequest } from 'vue-hooks-plus'
+import { ref } from 'vue'
 
-import { getTeacherPage, type TeacherPageVO, type UserPageQuery } from '@/api/user'
-import { unwrapData, type Id, type PageDTO } from '@/api/types'
+import { getTeacherPage, type TeacherPageVO } from '@/api/user'
+import type { Id } from '@/api/types'
+import type { SkeletonColumn } from '@/components/skeleton'
 
-import { buildUserPageParams } from '../components/query'
+import { useUserPage } from '../components/use-user-page'
 import Edit from './components/edit.vue'
 import Search from './components/Search.vue'
 import TableList from './components/TableList.vue'
 
 definePage({ meta: { title: '教师管理' } })
 
-const query = ref<UserPageQuery>({ pageNo: 1, pageSize: 10 })
+/**
+ * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
+ * 顺序与 `components/TableList.vue` 里的 `el-table-column` 一一对应。
+ */
+const COLUMNS: SkeletonColumn[] = [
+  { width: 100 },
+  { minWidth: 240 },
+  { minWidth: 160 },
+  { minWidth: 215 },
+  { minWidth: 350 },
+  { minWidth: 150 },
+  { minWidth: 150 },
+  { minWidth: 220 },
+  { minWidth: 120 },
+  { width: 190 },
+]
 
 /**
- * 渲染数据统一走 `useRequest`。
- *
- * ⚠️ 同 `student/index.vue`：vue-hooks-plus 2.x 的 `initialData` 按服务端原始返回声明，
- * 与 `formatResult` 搭配会 `TS2769`，所以默认值只在 `rows` / `total` 里兜底。
+ * 列表取数：与 `student/index.vue`、`user/index.vue` 共用同一份实现
+ * （`query` / `rows` / `total` / `loading` + 五个分页回调，说明见 `../components/use-user-page.ts`）。
  */
-const { data, loading, run } = useRequest(() => getTeacherPage(buildUserPageParams(query.value)), {
-  formatResult: unwrapData<PageDTO<TeacherPageVO>>,
-})
-
-const rows = computed<TeacherPageVO[]>(() => data.value?.list ?? [])
-const total = computed<number>(() => data.value?.total ?? 0)
+const { query, rows, total, loading, refresh, search, reset, changePage, changeSize } =
+  useUserPage(getTeacherPage)
 
 /** 新增 / 编辑共用一个弹窗：`editId` 为 null 就是新增（老项目用 `id` 存不存在来区分） */
 const editVisible = ref(false)
 const editId = ref<Id | null>(null)
-
-function handleRefresh(): void {
-  void run()
-}
-
-function handleSearch(): void {
-  query.value.pageNo = 1
-  handleRefresh()
-}
-
-function handleReset(): void {
-  query.value = { pageNo: 1, pageSize: query.value.pageSize ?? 10 }
-  handleRefresh()
-}
-
-function handlePageChange(page: number): void {
-  query.value.pageNo = page
-  handleRefresh()
-}
-
-function handleSizeChange(size: number): void {
-  query.value.pageSize = size
-  query.value.pageNo = 1
-  handleRefresh()
-}
 
 function handleAdd(): void {
   editId.value = null
@@ -83,7 +67,7 @@ function handleEdit(row: TeacherPageVO): void {
 <template>
   <div>
     <div class="page-card query-form">
-      <Search v-model="query" :loading="loading" @search="handleSearch" @reset="handleReset" />
+      <Search v-model="query" :loading="loading" @search="search" @reset="reset" />
     </div>
 
     <div class="page-card">
@@ -95,16 +79,17 @@ function handleEdit(row: TeacherPageVO): void {
       <TableList
         :list="rows"
         :loading="loading"
+        :columns="COLUMNS"
         :total="total"
         :page-no="query.pageNo ?? 1"
         :page-size="query.pageSize ?? 10"
-        @refresh="handleRefresh"
+        @refresh="refresh"
         @edit="handleEdit"
-        @page-change="handlePageChange"
-        @size-change="handleSizeChange"
+        @page-change="changePage"
+        @size-change="changeSize"
       />
     </div>
 
-    <Edit v-model="editVisible" :user-id="editId" @success="handleRefresh" />
+    <Edit v-model="editVisible" :user-id="editId" @success="refresh" />
   </div>
 </template>
