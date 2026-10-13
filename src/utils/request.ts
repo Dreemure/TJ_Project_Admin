@@ -20,6 +20,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { TOKEN_NAME, USER_KEY } from '../config/global'
 import proxy from '../config/proxy'
 import { tryRefreshToken } from './refreshToken'
+import { applySignature, paramsSerializer } from './sign'
 
 /**
  * 跳转登录页。
@@ -58,17 +59,31 @@ const instance: AxiosInstance = axios.create({
   timeout: 8000,
   // refresh token 在 HttpOnly Cookie 里，不带凭据就刷不回来
   withCredentials: true,
+  /**
+   * 查询串序列化交给签名模块。
+   *
+   * 为什么必须接管：DPoP 签名要对规范字符串里的 QUERY 段签名，而**签名用的查询串
+   * 必须与实际发出去的那一份逐字节一致**。如果签名用一套序列化、axios 发送用另一套
+   * （axios 默认不排序），网关算出来的规范字符串就与客户端不同 —— 表现为验签全部失败，
+   * 而且很难往"参数顺序"上想。
+   *
+   * 这里让两者共用同一个函数，从根上消除这种不一致。
+   * （已确认本项目没有数组型 params、也没有自定义序列化，接管的风险很低。）
+   */
+  paramsSerializer,
 })
 
 // ========== 请求拦截器 ==========
 instance.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  async (config: InternalAxiosRequestConfig) => {
     const token = sessionStorage.getItem(TOKEN_NAME)
     config.headers.set('Content-Type', 'application/json')
     // 网关接受裸 token，也接受 `Bearer xxx`；老项目传的是裸 token，保持一致
     if (token) {
       config.headers.set('authorization', token)
     }
+    // DPoP 签名：失败时内部已降级为"不带签名发出"，不会打断业务请求
+    await applySignature(config)
     return config
   },
   (error: AxiosError) => Promise.reject(error),
