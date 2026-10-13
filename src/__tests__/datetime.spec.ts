@@ -20,7 +20,6 @@ import {
   endOfDayDefault,
   formatDate,
   formatDateTime,
-  formatDurationParts,
   formatSeconds,
   formatTime,
   formatTimeOrdinary,
@@ -118,22 +117,6 @@ describe('formatSeconds（秒 → HH:mm:ss，媒资时长列）', () => {
     expect(formatSeconds(undefined)).toBe('00:00:00')
     expect(formatSeconds(Number.NaN)).toBe('00:00:00')
     expect(formatSeconds(-5)).toBe('00:00:00')
-  })
-})
-
-describe('formatDurationParts（秒 → H:mm:ss / mm:ss）', () => {
-  it('不足一小时省略小时位', () => {
-    expect(formatDurationParts(200)).toBe('3:20')
-    expect(formatDurationParts(59)).toBe('0:59')
-  })
-
-  it('满一小时给 H:mm:ss', () => {
-    expect(formatDurationParts(3661)).toBe('1:01:01')
-  })
-
-  it('空值兜底成 0:00', () => {
-    expect(formatDurationParts(null)).toBe('0:00')
-    expect(formatDurationParts(Number.NaN)).toBe('0:00')
   })
 })
 

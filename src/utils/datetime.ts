@@ -24,7 +24,6 @@
  *   | `formatDate`          | `YYYY-MM-DD`            | ✅               |
  *   | `formatYear`          | `YYYY-MM-DD`（今天）    | ✅               |
  *   | `formatSeconds`       | `HH:mm:ss`（左补零）    | ✅               |
- *   | `formatDurationParts` | `H:mm:ss` / `mm:ss`     | ✅               |
  * 单元测试 `src/__tests__/datetime.spec.ts` 把这些格式**逐条锁死**，
  * 谁改格式谁的红灯亮 —— 这是回归风险最高的地方，值得专门写测试。
  */
@@ -210,11 +209,6 @@ export function formatSeconds(value: number | null | undefined): string {
  * 这个用于详情页的「所选时间」这种单值展示，`00:03:20` 看着比 `3:20` 啰嗦。
  * 两者都保留，**不要互相替换** —— 表格列换了会错位。
  */
-export function formatDurationParts(value: number | null | undefined): string {
-  const total = Number.isFinite(value) && (value ?? 0) > 0 ? Math.floor(value as number) : 0
-  const d = dayjs.duration(total, 'seconds')
-  return d.asHours() >= 1 ? d.format('H:mm:ss') : d.format('m:ss')
-}
 
 /** 时间区间 → 秒级时间戳（报表筛选用；`begin` 取当天 00:00:00，`end` 取 23:59:59） */
 export function rangeToSeconds(
