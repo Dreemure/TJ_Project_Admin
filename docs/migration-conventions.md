@@ -28,7 +28,7 @@
 1. **功能对齐老项目，代码风格对齐本项目。** 老代码的 Options API、`this.$refs`、`el-*` 之外的写法、手写原子类、`moment`、CDN 全局变量一律不照抄。
 2. **不做无谓创新，也不"顺手修 bug"。** 老项目里那些写死的假数据（工作台统计卡、待办事项）不要搬；老项目里跑不通的分支（`addTeacher` 未定义等）不要复刻，按接口清单写对即可。
 3. **后端当前不一定在跑。** 每个列表页都必须有 loading / 空状态 / 请求失败兜底，**不能白屏或报错**。
-4. **不新增 npm 依赖。** 只能用 `package.json` 里已有的库（element-plus / echarts / dayjs / qs / vue-hooks-plus / @wangeditor 等）。
+4. **不新增 npm 依赖。** 只能用 `package.json` 里已有的库（element-plus / echarts / dayjs / vue-hooks-plus 等）。「已有的库」以 `package.json` 的实际内容为准 —— 本文档早先还列了 `qs` / `@wangeditor`，它们全仓 0 引用、已按死依赖清掉。
 5. **不动别人的文件。** 每个模块只改自己 `write scope` 内的文件（见任务卡）。共享文件（`utils/request.ts`、`api/types.ts`、`api/prefix.ts`、`config/menu.ts`、`layouts/*`）如需改动，**先说清楚再改**。
 
 ---
