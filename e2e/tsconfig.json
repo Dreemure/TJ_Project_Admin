@@ -1,0 +1,10 @@
+{
+  // Playwright 的用例代码在**浏览器上下文**里执行（`page.addInitScript` 的回调会被序列化到页面里跑），
+  // 所以除了 Node 类型，还需要 DOM 类型 —— 不引 DOM 时 `window` / `sessionStorage`
+  // 会报 `TS2304: Cannot find name 'window'`（`vp check` 的类型感知 lint 会直接失败）。
+  "extends": "@tsconfig/node24/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+  },
+  "include": ["./**/*"]
+}

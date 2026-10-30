@@ -1,0 +1,37 @@
+overrides:
+  'vue': 'rc'
+  '@vue/compiler-core': 'rc'
+  '@vue/compiler-dom': 'rc'
+  '@vue/compiler-sfc': 'rc'
+  '@vue/compiler-ssr': 'rc'
+  '@vue/compiler-vapor': 'rc'
+  '@vue/reactivity': 'rc'
+  '@vue/runtime-core': 'rc'
+  '@vue/runtime-dom': 'rc'
+  '@vue/runtime-vapor': 'rc'
+  '@vue/server-renderer': 'rc'
+  '@vue/shared': 'rc'
+  '@vue/compat': 'rc'
+  vite@*: 'catalog:'
+  # typescript-native-bridge（TNB）：typescript 的 drop-in 替身，
+  # 保持 classic `typescript` 包的全部 API，但把类型检查器换成 Go 写的 tsgo（TypeScript 7 的内核）。
+  # 与用户端 TJ_Project_Protal 保持完全一致的做法，详见该项目 docs/typescript-native-bridge.md：
+  #   1. 必须用 workspace 级 overrides —— vue-tsc 是**间接**依赖 typescript，
+  #      只改 devDependencies 那一行，它仍然会解析到官方包；
+  #   2. 必须写**精确版本**（含 prerelease 的版本号不吃 caret 范围）；
+  #   3. catalog 要同步改，否则用 `typescript: 'catalog:'` 引用的包仍会拿到官方 typescript。
+  'typescript': 'npm:typescript-native-bridge@6.0.3-bridge.18.tsgo.7.0.2'
+
+peerDependencyRules:
+  allowAny:
+    - 'vue'
+    - vite
+  allowedVersions:
+    vite: '*'
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@0.3.0
+  vite-plus: 0.3.0
+  typescript: npm:typescript-native-bridge@6.0.3-bridge.18.tsgo.7.0.2
+allowBuilds:
+  '@parcel/watcher': true
+  es5-ext: true
