@@ -101,6 +101,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/knowledge': RouteRecordInfo<
+      '/knowledge',
+      '/knowledge',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/login/': RouteRecordInfo<
       '/login/',
       '/login',
@@ -308,6 +315,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/interactive/note/details.vue': {
       routes:
         | '/interactive/note/details'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/knowledge.vue': {
+      routes:
+        | '/knowledge'
       views:
         | never
       pathParamNames:

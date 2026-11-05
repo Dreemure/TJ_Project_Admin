@@ -2,10 +2,10 @@
 /**
  * 工作台（迁移自 `tj-admin/src/pages/main/index.vue`，见 `docs/tj-admin-inventory.md` §2.11）。
  *
- * 刻意**没有**照抄老项目的东西（都是假数据/死代码，不是"简化功能"）：
- *   - 待办事项（两个写死的 `6`）、消息动态（写死的 5 条 messageData）、关键词TOP10（十个绝对定位的 `<span>`）：
- *     这三块在新后端**没有任何接口**，一律不做；
- *   - 关键词TOP10 的位置改用真实数据：`/data/v2/data/top10` 的课程名画横向柱状图；
+ * 工作台上的待办和消息使用真实接口；没有数据时展示空状态，不编造数字或消息。
+ *   - 退款待审批数量来自退款分页接口；优惠券待发布数量来自优惠券分页接口；
+ *   - 消息动态来自当前管理员的收件箱；
+ *   - 关键词TOP10（十个绝对定位的 `<span>`）改用 `/data/v2/data/top10` 的真实课程榜单数据；
  *   - 老项目 `main/index.vue` 里的 `params1..4` / `getChartsData` / `watchArr` / `chartsHandle` 是从未被调用的死代码，不搬；
  *   - 看板的 4 个 tab 老项目是 4 个组件各自发请求、各自拼 option，这里合并成一个图表 + 一份配置
  *     （`components/chart-options.ts` 的 `BOARD_TABS`），图例"最多同时选 2 个"的点击规则也不再复刻。
@@ -14,6 +14,7 @@
  * （见 `src/api/data.ts` 文件头），所以每张卡片、每张图都必须能优雅降级。
  */
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useRequest } from 'vue-hooks-plus'
 
 import {
@@ -23,8 +24,11 @@ import {
   type TodayDataVO,
   type Top10DataVO,
 } from '@/api/data'
-import { unwrapData } from '@/api/types'
-import { lastFullHour, formatTimeOrdinary } from '@/utils/datetime'
+import { getInboxPage, type InboxMessageVO } from '@/api/message'
+import { queryCouponByPage, type CouponPageVO } from '@/api/marketing'
+import { getRefundPage, type RefundApplyPageVO } from '@/api/refund'
+import { unwrapData, type PageDTO } from '@/api/types'
+import { formatTimeOrdinary, lastFullHour } from '@/utils/datetime'
 import { decimalsReplenish } from '@/utils/format'
 import BoardChart from './components/BoardChart.vue'
 import EchartsBox from './components/EchartsBox.vue'
@@ -36,6 +40,8 @@ import {
 } from './components/chart-options'
 
 definePage({ meta: { title: '工作台' } })
+
+const router = useRouter()
 
 /**
  * 今日四项 KPI 的展示元数据。
@@ -77,6 +83,52 @@ function formatUpdateTime(): string {
 
 const updateTime = ref<string>(formatUpdateTime())
 
+// ==================== 待办与消息 ====================
+
+/** 退款状态 1 = 待审批；只取总数，避免工作台加载整页数据。 */
+const {
+  data: refundTodoPage,
+  loading: refundTodoLoading,
+  refresh: refreshRefundTodo,
+} = useRequest(
+  () => getRefundPage({ refundStatus: 1, pageNo: 1, pageSize: 1 }),
+  { formatResult: unwrapData<PageDTO<RefundApplyPageVO>> },
+)
+
+/** 优惠券状态 1 = 待发放；只取总数。 */
+const {
+  data: couponTodoPage,
+  loading: couponTodoLoading,
+  refresh: refreshCouponTodo,
+} = useRequest(
+  () => queryCouponByPage({ status: 1, pageNo: 1, pageSize: 1 }),
+  { formatResult: unwrapData<PageDTO<CouponPageVO>> },
+)
+
+/** 当前管理员最近收到的 5 条消息。消息接口按当前登录用户过滤，不传 userId。 */
+const {
+  data: inboxPage,
+  loading: inboxLoading,
+  refresh: refreshInbox,
+} = useRequest(() => getInboxPage({ pageNo: 1, pageSize: 5 }), {
+  formatResult: unwrapData<PageDTO<InboxMessageVO>>,
+})
+
+const refundTodoCount = computed(() => refundTodoPage.value?.total ?? 0)
+const couponTodoCount = computed(() => couponTodoPage.value?.total ?? 0)
+const inboxMessages = computed<InboxMessageVO[]>(() => inboxPage.value?.list ?? [])
+const todoLoading = computed(
+  () => refundTodoLoading.value || couponTodoLoading.value,
+)
+
+function messageTime(value: unknown): string {
+  return formatTimeOrdinary(value) ?? '--'
+}
+
+function openAdminPage(path: string): void {
+  void router.push(path)
+}
+
 /** 四项全为空 = 后端统计任务还没写入（不是"加载中"），给一条说明而不是让四张卡片都显示 0 */
 const hasTodayData = computed<boolean>(() =>
   STAT_META.some((meta) => typeof todayData.value?.[meta.key] === 'number'),
@@ -99,7 +151,7 @@ const statCards = computed(() =>
 async function handleRefresh(): Promise<void> {
   updateTime.value = formatUpdateTime()
   try {
-    await refreshToday()
+    await Promise.allSettled([refreshToday(), refreshRefundTodo(), refreshCouponTodo(), refreshInbox()])
   } catch {
     // 拦截器已弹过错误，这里只保证不把 rejection 抛到控制台
   }
@@ -175,6 +227,60 @@ const rankOption = computed(() => buildCourseRankOption(topList.value, topMetric
             </div>
             <div class="ft-14 ft-cl-2">{{ card.label }}</div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 待办与消息：全部来自后端；接口失败或暂时没有数据时明确显示空状态。 -->
+    <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div class="page-card">
+        <div class="fx-sb fx-al-ct marg-bt-15">
+          <span class="ft-16 ft-wt-600">待办事项</span>
+          <el-button link type="primary" :loading="todoLoading" @click="handleRefresh">
+            刷新
+          </el-button>
+        </div>
+        <div v-loading="todoLoading" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            class="todo-card"
+            @click="openAdminPage('/refund')"
+          >
+            <span class="todo-card__label">退款待审批</span>
+            <strong class="todo-card__count">{{ refundTodoCount }}</strong>
+            <span class="todo-card__action">查看退款列表 →</span>
+          </button>
+          <button
+            type="button"
+            class="todo-card"
+            @click="openAdminPage('/marketing/index')"
+          >
+            <span class="todo-card__label">优惠券待发布</span>
+            <strong class="todo-card__count">{{ couponTodoCount }}</strong>
+            <span class="todo-card__action">查看优惠券 →</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="page-card">
+        <div class="fx-sb fx-al-ct marg-bt-15">
+          <span class="ft-16 ft-wt-600">消息动态</span>
+          <el-button link type="primary" :loading="inboxLoading" @click="refreshInbox">
+            刷新
+          </el-button>
+        </div>
+        <div v-loading="inboxLoading">
+          <el-empty v-if="!inboxLoading && !inboxMessages.length" description="暂无消息" :image-size="70" />
+          <ul v-else class="message-list">
+            <li v-for="message in inboxMessages" :key="message.id" class="message-list__item">
+              <div class="message-list__title">
+                <span class="message-list__sender">{{ message.senderName || '系统' }}</span>
+                <span>{{ message.title || '未命名消息' }}</span>
+                <span class="message-list__time">{{ messageTime(message.createTime) }}</span>
+              </div>
+              <div class="message-list__content">{{ message.content || '暂无内容' }}</div>
+            </li>
+          </ul>
         </div>
       </div>
     </div>
@@ -256,5 +362,89 @@ const rankOption = computed(() => buildCourseRankOption(topList.value, topMetric
   width: 4px;
   height: 36px;
   border-radius: 2px;
+}
+
+.todo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px;
+  text-align: left;
+  background: var(--color-background1);
+  border: 1px solid var(--color-background2);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &:hover {
+    border-color: var(--color-main);
+    box-shadow: 0 2px 8px rgb(32 128 247 / 12%);
+  }
+}
+
+.todo-card__label {
+  color: var(--color-font2);
+  font-size: 14px;
+}
+
+.todo-card__count {
+  margin-top: 8px;
+  color: var(--color-main);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.todo-card__action {
+  margin-top: 12px;
+  color: var(--color-main);
+  font-size: 12px;
+}
+
+.message-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message-list__item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-background2);
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+.message-list__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-font2);
+  font-size: 14px;
+}
+
+.message-list__sender {
+  color: var(--color-main);
+  font-weight: 600;
+}
+
+.message-list__time {
+  margin-left: auto;
+  color: var(--color-font9);
+  font-size: 12px;
+}
+
+.message-list__content {
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--color-font9);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

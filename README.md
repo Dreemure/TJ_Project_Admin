@@ -112,7 +112,7 @@ pnpm test:e2e       # Playwright（需要先 build，preview 在 4173）
 ## 持续集成
 
 `.github/workflows/ci.yaml`：代码质量（`vp check` + `vue-tsc`）→ 单测 → 构建 → E2E（Playwright）→ 依赖审计，
-最后由 `ci-ok` 聚合门禁（分支保护只需要勾这一个 check）。
+最后由 `ci-ok` 汇总检查（分支保护只需要勾这一个 check）。
 `.github/actions/setup` 统一了 Node/pnpm/依赖安装，`.github/dependabot.yml` 负责依赖与 Actions 的自动升级。
 
 ## 已知限制

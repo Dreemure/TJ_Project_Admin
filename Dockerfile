@@ -49,7 +49,7 @@ ENV VITE_API_HOST=${VITE_API_HOST}
 
 # 用 build-only（= `vp build`）而不是 build：后者是
 # `run-p type-check "build-only"`，会再跑一遍 vue-tsc。
-# 类型检查属于 CI 门禁的职责（.github/workflows/ci.yaml），镜像构建里不重复跑。
+# 类型检查属于 CI 必须通过的检查的职责（.github/workflows/ci.yaml），镜像构建里不重复跑。
 RUN pnpm run build-only
 
 # 产物自检：构建"成功"但产物不全是最难查的一类问题（白屏但构建日志全绿）

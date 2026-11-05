@@ -7,9 +7,8 @@
  * 学习有效期 / 课程介绍 / 适用人群 / 课程详情，保存走 `POST /course/v2/courses/baseInfo/save`。
  *
  * 与老项目的差异（逐条写清原因）：
- *   1. **删除"教师介绍"硬编码演示块**（写死的"武大庆 / 大厂高级前端开发工程师"）——
- *      老项目注释里也写着"用户端将自动展示教师信息，无需手动设置"，它本身不是表单字段，
- *      更不是真实数据；这里只留一条提示；
+ *   1. 教师介绍改为读取课程真实教师数据；新课程尚未生成课程 id 时显示引导，
+ *      已有课程则直接展示第 5 步已保存的教师信息，不再显示演示人物；
  *   2. 表单不再把"售卖模式"塞进 `free` 布尔再反复取反 —— 用 `freeMode`（0 免费 / 1 付费）
  *      单一字段承载，只在提交/回填时和 `free` 做一次映射，避免老项目 `free ? 0 : 1` 那种来回翻转；
  *   3. 价格输入框是"元"，用 `toFixed(2)` 补零；`decimalsReplenish` 是"分转元"的工具，
@@ -23,13 +22,16 @@ import {
   type FormRules,
   type UploadRequestOptions,
 } from 'element-plus'
+import { useRequest } from 'vue-hooks-plus'
 
 import { getSimpleCategoryTree } from '@/api/category'
 import {
   checkCourseName,
   getCourseBaseInfo,
+  getCourseTeachers,
   saveCourseBaseInfo,
   type CourseBaseInfoSaveDTO,
+  type CourseTeacherVO,
 } from '@/api/course'
 import { MEDIA_API_PREFIX } from '@/api/prefix'
 import { unwrapData, type ApiResponse, type Id } from '@/api/types'
@@ -52,6 +54,20 @@ const emit = defineEmits<{
   /** 详情里带着的已完成步数，用于解锁步骤条 */
   (e: 'step-loaded', step: number): void
 }>()
+
+/** 已保存课程的真实教师信息；新建课程还没有 id，因此不发请求。 */
+async function fetchCourseTeachers(): Promise<ApiResponse<CourseTeacherVO[]> | undefined> {
+  if (props.courseId === undefined) return undefined
+  return getCourseTeachers(props.courseId, false)
+}
+
+const { data: courseTeachers, loading: courseTeachersLoading } = useRequest(fetchCourseTeachers, {
+  formatResult: unwrapData<CourseTeacherVO[]>,
+})
+
+const visibleCourseTeachers = computed<CourseTeacherVO[]>(() =>
+  (courseTeachers.value ?? []).filter((teacher) => teacher.isShow !== false),
+)
 
 /** `9999` 是后端约定的"永久有效"（老项目同样用这个魔数） */
 const PERMANENT_VALID_DURATION = 9999
@@ -547,17 +563,40 @@ defineExpose({ submit })
       </div>
     </el-form-item>
 
-    <!--
-      老项目这里是一块写死的"教师介绍"演示数据（头像 + 武大庆 + 固定简介）。
-      它既不是表单字段也没有接口支撑，属于假数据 —— 按迁移规范不搬，只保留提示。
-    -->
     <el-form-item label="教师介绍：">
-      <el-alert
-        type="info"
-        :closable="false"
-        title="用户端将自动展示教师信息，无需手动设置"
-        description="课程老师在第 5 步「课程老师」里设置。"
-      />
+      <div v-loading="courseTeachersLoading" class="teacher-preview">
+        <el-empty
+          v-if="props.courseId === undefined"
+          :image-size="56"
+          description="新课程保存后，可在第5步设置教师"
+        />
+        <el-empty
+          v-else-if="!visibleCourseTeachers.length"
+          :image-size="56"
+          description="暂未设置课程教师，请到第5步添加"
+        />
+        <div v-else class="teacher-preview__list">
+          <div
+            v-for="teacher in visibleCourseTeachers"
+            :key="teacher.id"
+            class="teacher-preview__item"
+          >
+            <img
+              v-if="teacher.photo || teacher.icon"
+              :src="teacher.photo || teacher.icon"
+              class="teacher-preview__avatar"
+              alt=""
+            />
+            <div class="teacher-preview__body">
+              <div class="teacher-preview__name">
+                {{ teacher.name || '未命名教师' }}
+                <span v-if="teacher.job" class="teacher-preview__job">{{ teacher.job }}</span>
+              </div>
+              <div class="teacher-preview__intro">{{ teacher.introduce || '暂无介绍' }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </el-form-item>
   </el-form>
 </template>
@@ -569,5 +608,60 @@ defineExpose({ submit })
   height: 132px;
   object-fit: cover;
   border-radius: 4px;
+}
+
+.teacher-preview {
+  width: 100%;
+  min-height: 72px;
+}
+
+.teacher-preview__list {
+  display: grid;
+  gap: 10px;
+}
+
+.teacher-preview__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--color-background1);
+  border: 1px solid var(--color-background2);
+  border-radius: 4px;
+}
+
+.teacher-preview__avatar {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.teacher-preview__body {
+  min-width: 0;
+}
+
+.teacher-preview__name {
+  color: var(--color-font2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.teacher-preview__job {
+  margin-left: 8px;
+  color: var(--color-font9);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.teacher-preview__intro {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--color-font9);
+  font-size: 12px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

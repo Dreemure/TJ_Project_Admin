@@ -1157,7 +1157,7 @@ Data `getTop10()` → GET `/ds/data/top10` → `res.data.hot` / `res.data.hotSal
 | `newStuNum` | 新增学员（人） | min-width 122, centered |
 | `orderAmount` | 课程金额（元） | min-width 125; `(orderAmount/100).toFixed(2)` |
 
-**Right column (all hardcoded, no APIs):**
+**Right column of the legacy page (all hardcoded, no APIs before this rebuild):**
 - 待办事项 — two cards linking out: `6` 退款待审批 → `/order/refund`; `6` 优惠券待发布 → `/marketing/index`.
 - 常用功能 — four tiles: 新增后台人员 → `/user/users`, 新增课程教师 → `/user/teacher`, 新增课程 → `/curriculum/index`,
   订单管理 → `/order/index`.
@@ -1664,20 +1664,21 @@ custom HTML `tooltip.formatter` showing value + 峰值/谷值. Data is normalise
 
 ---
 
-## 6. Cannot be replicated without a backend endpoint
+## 6. Legacy items and current handling
 
-These are UI features whose data is **hardcoded, missing, or undefined in the legacy source**, so a faithful rebuild
-needs a new (or confirmed) endpoint. Everything else in this document maps to an existing API listed in §3.
+These are UI features that were hardcoded, missing, or undefined in the legacy source. The current rebuild has
+closed the dashboard items that have usable backend interfaces; the remaining rows still need separate endpoints
+or page work.
 
 | # | Feature | Why it blocks | What is needed |
 |---|---|---|---|
-| 1 | Course list summary cards — 课程总数量 81 / 上架课程 27 / 下架课程 11 / 待上架课程 12 / 完结课程 31 | Literals in `course/index.vue`; no API call of any kind | A course-statistics endpoint (e.g. counts by status) |
-| 2 | Order list summary cards — 累计订单金额 12.56 / 待支付 1.56 / 已关闭 0.56 / 已退款 1.00 / 实收 9.44 (万元) | Literals in `order/index.vue` | An order-amount aggregation endpoint |
-| 3 | Dashboard 待办事项 — 退款待审批 `6`, 优惠券待发布 `6` | Hardcoded `6`s; links only | A to-do/count endpoint |
-| 4 | Dashboard 关键词TOP10 | Ten hardcoded absolutely-positioned spans | A keyword-ranking endpoint |
-| 5 | Dashboard 消息动态 | Hardcoded 5-item array in `main/index.vue`; no message/notification API exists in any `api/*.js` | A notifications/activity-feed endpoint |
-| 6 | Course wizard 教师介绍 block (step 1) | Hardcoded demo (武大庆 / 大厂高级前端开发工程师) | `/cs/courses/teachers/{id}` already returns teacher data — reuse it, or remove the block |
-| 7 | Dashboard top10 排名 icons | 10 base64 data-URI images embedded in `popularCourses.vue` | Return a rank/icon URL per row, or re-generate the assets |
+| 1 | Course list summary cards — 课程总数量 81 / 上架课程 27 / 下架课程 11 / 待上架课程 12 / 完结课程 31 | 老项目固定数字；当前重建页面已删除这组没有数据来源的卡片 | 如要恢复，补课程统计接口后再展示 |
+| 2 | Order list summary cards — 累计订单金额 12.56 / 待支付 1.56 / 已关闭 0.56 / 已退款 1.00 / 实收 9.44 (万元) | 老项目固定数字；当前重建页面已删除这组没有数据来源的卡片 | 如要恢复，补订单金额统计接口后再展示 |
+| 3 | Dashboard 待办事项 | 已改为读取退款分页 `refundStatus=1` 和优惠券分页 `status=1` 的 `total`，点击进入对应管理页 | — |
+| 4 | Dashboard 关键词TOP10 | 当前重建页面已改为真实课程榜单 TOP10，按新增学员或课程金额展示 | — |
+| 5 | Dashboard 消息动态 | 已改为读取 `/message/v2/inboxes?pageNo=1&pageSize=5` 的当前管理员收件箱；无消息时显示空状态 | — |
+| 6 | Course wizard 教师介绍 block (step 1) | 已改为读取 `/course/v2/courses/teachers/{id}?see=false`；新课程显示设置引导，已有课程显示真实教师介绍 | — |
+| 7 | Dashboard top10 排名 icons | 当前重建页面使用序号列，不再依赖老项目的 base64 图片 | — |
 | 8 | Order detail 订单进度 status artwork | `statusArr` / `refundStatusArr` point at `/src/assets/icon-wzf.png`, `icon-yzf`, `icon-gb`, `icon-ywc`, `icon-ybm`, `icon-dsp`, `icon-qx`, `icon-ty`, `icon-jj`, `icon-cg`, `icon-sb` — **none of these files exist in `src/assets/`** | Supply the artwork, or have the backend return icon URLs |
 | 9 | 兑换码导出 (Excel/CSV download) | Only exists as a **commented-out** Blob download (`codeDownload`) in `marketing/components/TableList.vue`; no such API function exists | A coupon-code export endpoint (or drop the feature) |
 | 10 | `/video/:id` standalone media page (meta 媒资管理) | `pages/curriculum/media/video.vue` is a **0-byte file** — the route renders nothing | Implement the page (the preview-signature endpoint `getMediasSignature` already exists) |

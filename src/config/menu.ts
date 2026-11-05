@@ -19,6 +19,7 @@ export interface MenuNode {
 }
 
 export const menuList: MenuNode[] = [
+  { path: '/knowledge', title: '助手知识库', icon: 'M4 4h16v16H4z' },
   {
     path: '/main',
     title: '工作台',

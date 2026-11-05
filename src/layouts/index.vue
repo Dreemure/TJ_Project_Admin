@@ -7,7 +7,7 @@
  * 与老项目的差异（都是"减少"而不是"新增"）：
  *   - 去掉 iconfont 字体依赖，菜单图标改成内联 SVG（`src/config/menu.ts`）；
  *   - 去掉老项目里那段从未生效的 `initRoutes(roles)` 权限路由，菜单只由 `menu.ts` 驱动；
- *   - 老项目顶栏的"消息中心 / 待办"是写死的假数据，这里不搬。
+ *   - 消息中心和待办已放到工作台，并由真实接口提供数据；顶栏只保留用户和退出操作。
  */
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
