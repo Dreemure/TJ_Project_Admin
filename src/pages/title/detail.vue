@@ -25,6 +25,7 @@ import {
   type QuestionDetailVO,
 } from '@/api/question'
 import { unwrapData } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { numLetter } from '@/utils/format'
 import { formatDateTime } from '@/utils/datetime'
 
@@ -62,7 +63,8 @@ function handleBack(): void {
 
 <template>
   <div>
-    <div v-loading="loading" class="page-card">
+    <SkeletonBlock v-if="loading && !detail" variant="card" :rows="6" />
+    <div v-else class="page-card">
       <template v-if="detail">
         <h3 class="ft-16 ft-wt-600 marg-bt-15">题目信息</h3>
         <h4 class="question-name">{{ detail.name }}</h4>

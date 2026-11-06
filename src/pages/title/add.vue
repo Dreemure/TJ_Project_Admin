@@ -38,6 +38,7 @@ import {
   type QuestionFormDTO,
   type QuestionType,
 } from '@/api/question'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { unwrapData, type Id } from '@/api/types'
 import { numLetter, validateTextLength } from '@/utils/format'
 
@@ -406,7 +407,8 @@ function handleCancel(): void {
 </script>
 
 <template>
-  <div v-loading="detailLoading">
+  <SkeletonBlock v-if="detailLoading" variant="card" :rows="8" />
+  <div v-else>
     <div class="page-card">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="130px">
         <el-form-item label="所属题目分类：" prop="cateIds">

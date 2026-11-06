@@ -24,6 +24,7 @@ import {
   type CourseTeacherVO,
 } from '@/api/course'
 import { fenToYuan, sameId } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { formatDateTime, formatSeconds } from '@/utils/datetime'
 
 definePage({
@@ -148,8 +149,14 @@ if (!courseId.value) {
     </el-empty>
 
     <template v-else>
-      <!-- 基本信息 -->
-      <div v-loading="loading" class="page-card">
+      <!-- 基本信息：首次请求用骨架，已有详情刷新时保留当前内容。 -->
+      <SkeletonBlock
+        v-if="loading && !baseInfo"
+        variant="descriptions"
+        :rows="10"
+        :column-count="3"
+      />
+      <div v-else class="page-card">
         <div class="fx-sb marg-bt-15">
           <span class="ft-16 ft-wt-600">基本信息</span>
           <div>

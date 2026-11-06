@@ -21,6 +21,7 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getNoteDetail, hideNote, type NoteAdminDetailVO } from '@/api/note'
 import { unwrapData } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { formatSeconds, formatTimeOrdinary } from '@/utils/datetime'
 import { joinChapterSection } from '../components/table-helpers'
 
@@ -95,8 +96,9 @@ function handleBack(): void {
   </div>
 
   <div v-else>
-    <!-- 基本信息：数据未到时 loading + 空状态兜底，不渲染半截详情 -->
-    <div v-loading="loading" class="page-card min-h-140px">
+    <!-- 首次请求用详情骨架；已有内容再次刷新时保留内容，不替换成空白遮罩。 -->
+    <SkeletonBlock v-if="loading && !detail" variant="descriptions" :rows="6" :column-count="2" />
+    <div v-else class="page-card min-h-140px">
       <template v-if="detail">
         <div class="ft-16 ft-wt-600 marg-bt-15">笔记课程信息</div>
         <el-descriptions :column="3" border>
@@ -137,7 +139,7 @@ function handleBack(): void {
           </el-descriptions-item>
         </el-descriptions>
       </template>
-      <el-empty v-else-if="!loading" description="未获取到笔记信息" />
+      <el-empty v-else description="未获取到笔记信息" />
     </div>
 
     <!-- 审批操作 -->

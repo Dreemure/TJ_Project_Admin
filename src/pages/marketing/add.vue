@@ -33,6 +33,7 @@ import {
   type CouponObtainWay,
   type CouponScopeVO,
 } from '@/api/marketing'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { queryCategoryTree, type CategoryNode } from '@/api/question'
 import { unwrapData } from '@/api/types'
 import { inputNum, validateTextLength } from '@/utils/format'
@@ -409,7 +410,8 @@ function handleCancel(): void {
 </script>
 
 <template>
-  <div v-loading="detailLoading">
+  <SkeletonBlock v-if="detailLoading" variant="card" :rows="8" />
+  <div v-else>
     <div class="page-card">
       <h3 class="ft-16 ft-wt-600 marg-bt-15">优惠券基本信息</h3>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="130px">
