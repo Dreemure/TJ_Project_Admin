@@ -90,20 +90,18 @@ const {
   data: refundTodoPage,
   loading: refundTodoLoading,
   refresh: refreshRefundTodo,
-} = useRequest(
-  () => getRefundPage({ refundStatus: 1, pageNo: 1, pageSize: 1 }),
-  { formatResult: unwrapData<PageDTO<RefundApplyPageVO>> },
-)
+} = useRequest(() => getRefundPage({ refundStatus: 1, pageNo: 1, pageSize: 1 }), {
+  formatResult: unwrapData<PageDTO<RefundApplyPageVO>>,
+})
 
 /** 优惠券状态 1 = 待发放；只取总数。 */
 const {
   data: couponTodoPage,
   loading: couponTodoLoading,
   refresh: refreshCouponTodo,
-} = useRequest(
-  () => queryCouponByPage({ status: 1, pageNo: 1, pageSize: 1 }),
-  { formatResult: unwrapData<PageDTO<CouponPageVO>> },
-)
+} = useRequest(() => queryCouponByPage({ status: 1, pageNo: 1, pageSize: 1 }), {
+  formatResult: unwrapData<PageDTO<CouponPageVO>>,
+})
 
 /** 当前管理员最近收到的 5 条消息。消息接口按当前登录用户过滤，不传 userId。 */
 const {
@@ -117,9 +115,7 @@ const {
 const refundTodoCount = computed(() => refundTodoPage.value?.total ?? 0)
 const couponTodoCount = computed(() => couponTodoPage.value?.total ?? 0)
 const inboxMessages = computed<InboxMessageVO[]>(() => inboxPage.value?.list ?? [])
-const todoLoading = computed(
-  () => refundTodoLoading.value || couponTodoLoading.value,
-)
+const todoLoading = computed(() => refundTodoLoading.value || couponTodoLoading.value)
 
 function messageTime(value: unknown): string {
   return formatTimeOrdinary(value) ?? '--'
@@ -151,7 +147,12 @@ const statCards = computed(() =>
 async function handleRefresh(): Promise<void> {
   updateTime.value = formatUpdateTime()
   try {
-    await Promise.allSettled([refreshToday(), refreshRefundTodo(), refreshCouponTodo(), refreshInbox()])
+    await Promise.allSettled([
+      refreshToday(),
+      refreshRefundTodo(),
+      refreshCouponTodo(),
+      refreshInbox(),
+    ])
   } catch {
     // 拦截器已弹过错误，这里只保证不把 rejection 抛到控制台
   }
@@ -241,20 +242,12 @@ const rankOption = computed(() => buildCourseRankOption(topList.value, topMetric
           </el-button>
         </div>
         <div v-loading="todoLoading" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            class="todo-card"
-            @click="openAdminPage('/refund')"
-          >
+          <button type="button" class="todo-card" @click="openAdminPage('/refund')">
             <span class="todo-card__label">退款待审批</span>
             <strong class="todo-card__count">{{ refundTodoCount }}</strong>
             <span class="todo-card__action">查看退款列表 →</span>
           </button>
-          <button
-            type="button"
-            class="todo-card"
-            @click="openAdminPage('/marketing/index')"
-          >
+          <button type="button" class="todo-card" @click="openAdminPage('/marketing/index')">
             <span class="todo-card__label">优惠券待发布</span>
             <strong class="todo-card__count">{{ couponTodoCount }}</strong>
             <span class="todo-card__action">查看优惠券 →</span>
@@ -270,7 +263,11 @@ const rankOption = computed(() => buildCourseRankOption(topList.value, topMetric
           </el-button>
         </div>
         <div v-loading="inboxLoading">
-          <el-empty v-if="!inboxLoading && !inboxMessages.length" description="暂无消息" :image-size="70" />
+          <el-empty
+            v-if="!inboxLoading && !inboxMessages.length"
+            description="暂无消息"
+            :image-size="70"
+          />
           <ul v-else class="message-list">
             <li v-for="message in inboxMessages" :key="message.id" class="message-list__item">
               <div class="message-list__title">
@@ -374,7 +371,9 @@ const rankOption = computed(() => buildCourseRankOption(topList.value, topMetric
   border: 1px solid var(--color-background2);
   border-radius: 6px;
   cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 
   &:hover {
     border-color: var(--color-main);

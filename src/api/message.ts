@@ -30,8 +30,6 @@ export interface InboxQuery extends PageQuery {
 }
 
 /** 查询当前管理员收件箱。 */
-export function getInboxPage(
-  params: InboxQuery,
-): Promise<ApiResponse<PageDTO<InboxMessageVO>>> {
+export function getInboxPage(params: InboxQuery): Promise<ApiResponse<PageDTO<InboxMessageVO>>> {
   return request.get(`${MESSAGE_API_PREFIX}/v2/inboxes`, { params })
 }
