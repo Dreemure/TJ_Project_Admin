@@ -20,6 +20,7 @@ import { useRequest } from 'vue-hooks-plus'
 import {
   getCourseBaseInfo,
   getCourseCatalogue,
+  getCourseDraftVersion,
   saveCourseMedia,
   type CataVO,
   type CourseBaseInfoVO,
@@ -60,9 +61,14 @@ function toCataRow(row: Record<PropertyKey, unknown>): CataVO {
   return row as unknown as CataVO
 }
 
+const draftVersion = ref<number>()
+
 async function fetchCatalogue(): Promise<ApiResponse<CataVO[]> | undefined> {
   if (props.courseId === undefined) return undefined
-  return getCourseCatalogue({ id: props.courseId, see: false, withPractice: false })
+  const version = await getCourseDraftVersion(props.courseId)
+  const result = await getCourseCatalogue({ id: props.courseId, see: false, withPractice: false })
+  draftVersion.value = version
+  return result
 }
 
 const { data, loading } = useRequest(fetchCatalogue, {
@@ -159,6 +165,11 @@ async function submit(mode: WizardSaveMode): Promise<void> {
     ElMessage.error('请先保存基本信息')
     return
   }
+  const version = draftVersion.value
+  if (version == null) {
+    ElMessage.warning('课程草稿尚未加载，请刷新后重试')
+    return
+  }
 
   const datas: CourseMediaDTO[] = []
   for (const chapter of chapters.value) {
@@ -179,7 +190,7 @@ async function submit(mode: WizardSaveMode): Promise<void> {
   }
 
   try {
-    await saveCourseMedia(props.courseId, datas)
+    await saveCourseMedia(props.courseId, version, datas)
     ElMessage.success('恭喜你，操作成功！')
     if (mode === 'getback') emit('back')
     else emit('next')

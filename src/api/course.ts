@@ -12,7 +12,7 @@
  * 本模块只在向导的"课程视频 / 课程题目"两步里以只读方式调用，见对应页面内的内联请求与注释。
  */
 import { COURSE_API_PREFIX } from '@/api/prefix'
-import type { ApiResponse, Id, PageDTO, PageQuery } from '@/api/types'
+import { unwrapData, type ApiResponse, type Id, type PageDTO, type PageQuery } from '@/api/types'
 import request from '@/utils/request'
 
 // ========== 类型（与后端 DTO / VO 一一对应） ==========
@@ -40,6 +40,7 @@ export interface CoursePageQuery extends PageQuery {
 /** `CoursePageVO`：课程列表行 */
 export interface CoursePageVO {
   id: Id
+  version: number
   name?: string
   /** 价格，单位**分** */
   price?: number
@@ -64,6 +65,8 @@ export interface CoursePageVO {
 /** `CourseBaseInfoSaveDTO`：课程基本信息保存请求体 */
 export interface CourseBaseInfoSaveDTO {
   id?: Id
+  /** 编辑已有草稿时带上读取的版本。 */
+  version?: number
   name?: string
   /** 三级分类 id（只传最末一级） */
   thirdCateId?: Id
@@ -81,14 +84,16 @@ export interface CourseBaseInfoSaveDTO {
   validDuration?: number
 }
 
-/** `CourseSaveVO`：基本信息保存后的返回（`{ id }`） */
+/** `CourseSaveVO`：基本信息保存结果 */
 export interface CourseSaveVO {
   id: Id
+  version: number
 }
 
 /** `CourseBaseInfoVO`：课程基本信息（编辑回填 / 详情页） */
 export interface CourseBaseInfoVO {
   id: Id
+  version?: number
   firstCateId?: Id
   secondCateId?: Id
   thirdCateId?: Id
@@ -182,6 +187,7 @@ export interface CataSubjectDTO {
 /** `CourseTeacherSaveDTO`：课程老师保存 */
 export interface CourseTeacherSaveDTO {
   id: Id
+  version: number
   teachers: { id: Id; isShow: boolean }[]
 }
 
@@ -332,10 +338,10 @@ export function getCourseSimpleInfoList(
 /**
  * 课程上架。
  *
- * 后端 `POST /course/v2/courses/upShelf`（`CourseController#upShelf`），body `CourseIdDTO{id}`。
+ * 后端 `POST /course/v2/courses/upShelf`（`CourseController#upShelf`），body `{ id, version }`，版本取自课程列表。
  */
-export function upShelf(id: Id): Promise<ApiResponse<void>> {
-  return request.post(`${COURSE_API_PREFIX}/v2/courses/upShelf`, { id })
+export function upShelf(id: Id, version: number): Promise<ApiResponse<void>> {
+  return request.post(`${COURSE_API_PREFIX}/v2/courses/upShelf`, { id, version })
 }
 
 /**
@@ -352,10 +358,10 @@ export function checkBeforeUpShelf(id: Id): Promise<ApiResponse<void>> {
 /**
  * 课程下架。
  *
- * 后端 `POST /course/v2/courses/downShelf`（`CourseController#downShelf`），body `CourseIdDTO{id}`。
+ * 后端 `POST /course/v2/courses/downShelf`（`CourseController#downShelf`），body `{ id, version }`，版本取自课程列表。
  */
-export function downShelf(id: Id): Promise<ApiResponse<void>> {
-  return request.post(`${COURSE_API_PREFIX}/v2/courses/downShelf`, { id })
+export function downShelf(id: Id, version: number): Promise<ApiResponse<void>> {
+  return request.post(`${COURSE_API_PREFIX}/v2/courses/downShelf`, { id, version })
 }
 
 // ========== 保存 / 删除 ==========
@@ -363,18 +369,16 @@ export function downShelf(id: Id): Promise<ApiResponse<void>> {
 /**
  * 删除课程。
  *
- * 后端 `DELETE /course/v2/courses/delete/{id}`（`CourseController#deleteById`），
- * 会同时删掉草稿表与正式表的数据，所以只有"待上架"的课程允许调用。
+ * 传入列表行的草稿版本。管理端在待上架列表提供该操作。
  */
-export function deleteCourse(id: Id): Promise<ApiResponse<void>> {
-  return request.delete(`${COURSE_API_PREFIX}/v2/courses/delete/${id}`)
+export function deleteCourse(id: Id, version: number): Promise<ApiResponse<void>> {
+  return request.delete(`${COURSE_API_PREFIX}/v2/courses/delete/${id}`, { params: { version } })
 }
 
 /**
  * 保存课程基本信息（向导第 1 步）。
  *
- * 后端 `POST /course/v2/courses/baseInfo/save`（`CourseController#save`），返回 `CourseSaveVO{id}`
- * —— 新建课程时 id 由后端生成，后续几步都得带着它。
+ * 新建时返回课程 ID 和初始版本，编辑成功后返回更新后的版本。
  */
 export function saveCourseBaseInfo(
   data: CourseBaseInfoSaveDTO,
@@ -382,18 +386,23 @@ export function saveCourseBaseInfo(
   return request.post(`${COURSE_API_PREFIX}/v2/courses/baseInfo/save`, data)
 }
 
-/**
- * 保存课程目录（向导第 2 步 `step=2`、第 4 步 `step=4`）。
- *
- * 后端 `POST /course/v2/courses/catas/save/{id}/{step}`（`CourseController#catasSave`），
- * body 直接是章节数组 `List<CataSaveDTO>`。`step` 决定后端把课程推进到哪一步。
- */
+/** 在读取编辑内容前获取草稿版本。 */
+export async function getCourseDraftVersion(id: Id): Promise<number | undefined> {
+  const result: ApiResponse<number> = await request.get(
+    `${COURSE_API_PREFIX}/v2/courses/draftVersion/${id}`,
+  )
+  return unwrapData(result)
+}
+
+/** 保存课程目录（向导第 2 步）。 */
 export function saveCourseCatalogue(
   id: Id,
-  step: number,
-  datas: CataSaveDTO[],
+  version: number,
+  chapters: CataSaveDTO[],
 ): Promise<ApiResponse<void>> {
-  return request.post(`${COURSE_API_PREFIX}/v2/courses/catas/save/${id}/${step}`, datas)
+  return request.post(`${COURSE_API_PREFIX}/v2/courses/catas/save/${id}/2`, chapters, {
+    params: { version },
+  })
 }
 
 /**
@@ -402,25 +411,35 @@ export function saveCourseCatalogue(
  * 后端 `POST /course/v2/courses/media/save/{id}`（`CourseController#mediaSave`），
  * body `List<CourseMediaDTO>`；`mediaId` 传 null 表示解绑该小节。
  */
-export function saveCourseMedia(id: Id, datas: CourseMediaDTO[]): Promise<ApiResponse<void>> {
-  return request.post(`${COURSE_API_PREFIX}/v2/courses/media/save/${id}`, datas)
+export function saveCourseMedia(
+  id: Id,
+  version: number,
+  datas: CourseMediaDTO[],
+): Promise<ApiResponse<void>> {
+  return request.post(`${COURSE_API_PREFIX}/v2/courses/media/save/${id}`, datas, {
+    params: { version },
+  })
 }
 
-/**
- * 保存小节 / 阶段考试的题目（向导第 4 步）。
- *
- * 后端 `POST /course/v2/courses/subjects/save/{id}`（`CourseController#saveSuject`），
- * body `List<CataSubjectDTO>`。
- */
-export function saveCourseSubject(id: Id, datas: CataSubjectDTO[]): Promise<ApiResponse<void>> {
-  return request.post(`${COURSE_API_PREFIX}/v2/courses/subjects/save/${id}`, datas)
+/** 在同一事务内保存目录和题目绑定（向导第 4 步）。 */
+export function saveCourseTopics(
+  id: Id,
+  version: number,
+  chapters: CataSaveDTO[],
+  subjects: CataSubjectDTO[],
+): Promise<ApiResponse<void>> {
+  return request.post(
+    `${COURSE_API_PREFIX}/v2/courses/topics/save/${id}`,
+    { chapters, subjects },
+    { params: { version } },
+  )
 }
 
 /**
  * 保存课程老师（向导第 5 步）。
  *
  * 后端 `POST /course/v2/courses/teachers/save`（`CourseController#teachersSave`），
- * body `CourseTeacherSaveDTO{id, teachers:[{id,isShow}]}`；传空数组等于清空课程老师。
+ * body 包含 `id`、`version` 和 `teachers`。
  */
 export function saveCourseTeachers(data: CourseTeacherSaveDTO): Promise<ApiResponse<void>> {
   return request.post(`${COURSE_API_PREFIX}/v2/courses/teachers/save`, data)

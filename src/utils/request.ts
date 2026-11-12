@@ -191,11 +191,16 @@ instance.interceptors.response.use(
     ElMessage.error(body.msg ?? `请求失败（错误码：${body.code}）`)
     return Promise.reject(new Error(body.msg ?? `错误码：${body.code}`))
   },
-  async (err: AxiosError) => {
+  async (err: AxiosError<{ msg?: string }>) => {
     const status = err.response?.status
 
     if (status === 401 && isLogin) {
       return refreshToken(err)
+    }
+
+    if (status === 409) {
+      ElMessage.warning(err.response?.data?.msg ?? '数据已变更，请刷新后重新编辑')
+      return Promise.reject(err)
     }
 
     // 后端未启动是常态（`src/config/proxy.ts` 里的本地网关），提示一次即可，不抛栈

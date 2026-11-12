@@ -18,7 +18,12 @@ import { ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRequest } from 'vue-hooks-plus'
 
-import { getCourseCatalogue, saveCourseCatalogue, type CataVO } from '@/api/course'
+import {
+  getCourseCatalogue,
+  getCourseDraftVersion,
+  saveCourseCatalogue,
+  type CataVO,
+} from '@/api/course'
 import { unwrapData, type ApiResponse, type Id } from '@/api/types'
 import { validateTextLength } from '@/utils/format'
 
@@ -47,10 +52,15 @@ function toCataRow(row: Record<PropertyKey, unknown>): CataVO {
   return row as unknown as CataVO
 }
 
+const draftVersion = ref<number>()
+
 async function fetchCatalogue(): Promise<ApiResponse<CataVO[]> | undefined> {
   if (props.courseId === undefined) return undefined
   // `see=false` 是编辑态（`?see=0`）；`withPractice=false` 表示这一步不带阶段考试
-  return getCourseCatalogue({ id: props.courseId, see: false, withPractice: false })
+  const version = await getCourseDraftVersion(props.courseId)
+  const result = await getCourseCatalogue({ id: props.courseId, see: false, withPractice: false })
+  draftVersion.value = version
+  return result
 }
 
 const { data, loading } = useRequest(fetchCatalogue, {
@@ -177,6 +187,11 @@ async function submit(mode: WizardSaveMode): Promise<void> {
     ElMessage.error('请先保存基本信息')
     return
   }
+  const version = draftVersion.value
+  if (version == null) {
+    ElMessage.warning('课程草稿尚未加载，请刷新后重试')
+    return
+  }
   if (chapters.value.length === 0) {
     ElMessage.error('未设置章，请设置章')
     return
@@ -198,7 +213,7 @@ async function submit(mode: WizardSaveMode): Promise<void> {
   }
 
   try {
-    await saveCourseCatalogue(props.courseId, 2, chapters.value.map(toCataSaveDTO))
+    await saveCourseCatalogue(props.courseId, version, chapters.value.map(toCataSaveDTO))
     ElMessage.success('恭喜你，操作成功！')
     if (mode === 'getback') emit('back')
     else emit('next')

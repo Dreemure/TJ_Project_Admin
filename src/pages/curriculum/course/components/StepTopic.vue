@@ -23,8 +23,8 @@ import {
   generatePracticeCataId,
   getCourseCatalogue,
   getCourseSubjectList,
-  saveCourseCatalogue,
-  saveCourseSubject,
+  getCourseDraftVersion,
+  saveCourseTopics,
   type CataSimpleSubjectVO,
   type CataSubjectDTO,
   type CataVO,
@@ -65,15 +65,18 @@ const subjectMap = ref(new Map<string, Id[]>())
 /** `cataId`（字符串化）→ 题目总分 */
 const scoreMap = ref(new Map<string, number>())
 
+const draftVersion = ref<number>()
+
 async function fetchStepData(): Promise<TopicStepData> {
   if (props.courseId === undefined) return { chapters: [], subjects: [] }
 
   const id = props.courseId
-  // 两个请求各自兜底：题目接口挂了也不该让目录整棵树消失
+  const version = await getCourseDraftVersion(id)
   const [catalogue, subjects] = await Promise.all([
-    getCourseCatalogue({ id, see: false, withPractice: true }).catch(() => undefined),
-    getCourseSubjectList(id).catch(() => undefined),
+    getCourseCatalogue({ id, see: false, withPractice: true }),
+    getCourseSubjectList(id),
   ])
+  draftVersion.value = version
   return { chapters: unwrapData(catalogue) ?? [], subjects: unwrapData(subjects) ?? [] }
 }
 
@@ -210,10 +213,13 @@ async function submit(mode: WizardSaveMode): Promise<void> {
     return
   }
 
-  try {
-    // 第 1 步先存目录（把新增的阶段考试落库），step=4 表示走到"课程题目"
-    await saveCourseCatalogue(props.courseId, 4, chapters.value.map(toCataSaveDTO))
+  const version = draftVersion.value
+  if (version == null) {
+    ElMessage.warning('课程草稿尚未加载，请刷新后重试')
+    return
+  }
 
+  try {
     const datas: CataSubjectDTO[] = []
     for (const chapter of chapters.value) {
       for (const section of chapter.sections ?? []) {
@@ -224,7 +230,7 @@ async function submit(mode: WizardSaveMode): Promise<void> {
       }
     }
 
-    await saveCourseSubject(props.courseId, datas)
+    await saveCourseTopics(props.courseId, version, chapters.value.map(toCataSaveDTO), datas)
     ElMessage.success('恭喜你，操作成功！')
     if (mode === 'getback') emit('back')
     else emit('next')

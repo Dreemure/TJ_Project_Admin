@@ -130,10 +130,10 @@ async function handleShelfToggle(row: CoursePageVO): Promise<void> {
 
   try {
     if (isUp) {
-      await upShelf(row.id)
+      await upShelf(row.id, row.version)
       ElMessage.success('上架成功!')
     } else {
-      await downShelf(row.id)
+      await downShelf(row.id, row.version)
       ElMessage.success('下架成功!')
     }
     emit('refresh')
@@ -142,7 +142,7 @@ async function handleShelfToggle(row: CoursePageVO): Promise<void> {
   }
 }
 
-/** 删除：只有"待上架"的课程允许删（删除会同时清掉草稿表与正式表） */
+/** 待上架课程可从列表删除草稿。 */
 async function handleDelete(row: CoursePageVO): Promise<void> {
   if (row.status !== 1) return
 
@@ -157,7 +157,7 @@ async function handleDelete(row: CoursePageVO): Promise<void> {
   }
 
   try {
-    await deleteCourse(row.id)
+    await deleteCourse(row.id, row.version)
     ElMessage.success('删除成功!')
     emit('refresh')
   } catch {

@@ -247,11 +247,13 @@ async function loadCategories(): Promise<void> {
 
 /** 老项目在 `watchEffect` 里只判断 `id !== 'null'`；这里由父组件把 id 解析好后再传下来 */
 let detailLoaded = false
+const draftVersion = ref<number>()
 async function loadDetail(id: Id): Promise<void> {
   try {
     const detail = unwrapData(await getCourseBaseInfo(id, false))
     if (!detail) return
 
+    draftVersion.value = detail.version
     form.id = detail.id
     form.name = detail.name ?? ''
     form.coverUrl = detail.coverUrl ?? ''
@@ -375,12 +377,17 @@ async function handleUpload(options: UploadRequestOptions): Promise<void> {
 
 /** 保存并推进：`next` → 父组件切下一步；`getback` → 父组件回列表 */
 async function submit(mode: WizardSaveMode): Promise<void> {
+  if (props.courseId !== undefined && draftVersion.value == null) {
+    ElMessage.warning('课程草稿尚未加载，请刷新后重试')
+    return
+  }
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
   const lastCateId = form.thirdCateId[form.thirdCateId.length - 1]
   const payload: CourseBaseInfoSaveDTO = {
     id: form.id,
+    version: draftVersion.value,
     name: form.name,
     // 后端只认三级分类 id；只选到一级 / 二级时传最末一级
     thirdCateId: lastCateId,
@@ -399,7 +406,12 @@ async function submit(mode: WizardSaveMode): Promise<void> {
     const saved = unwrapData(await saveCourseBaseInfo(payload))
     ElMessage.success('恭喜你，操作成功！')
     // 新建课程时 id 由后端生成，后续几步都靠它；父组件会把它写进 URL
-    if (saved?.id !== undefined) emit('saved', saved.id)
+    if (saved?.id !== undefined) {
+      detailLoaded = true
+      form.id = saved.id
+      draftVersion.value = saved.version
+      emit('saved', saved.id)
+    }
     if (mode === 'getback') emit('back')
     else emit('next')
   } catch {

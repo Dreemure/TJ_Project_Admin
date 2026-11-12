@@ -17,7 +17,12 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRequest } from 'vue-hooks-plus'
 
-import { getCourseTeachers, saveCourseTeachers, type CourseTeacherVO } from '@/api/course'
+import {
+  getCourseDraftVersion,
+  getCourseTeachers,
+  saveCourseTeachers,
+  type CourseTeacherVO,
+} from '@/api/course'
 import { unwrapData, type ApiResponse, type Id } from '@/api/types'
 import type { TeacherPageVO } from '@/api/user'
 
@@ -37,10 +42,15 @@ const emit = defineEmits<{
 /** 课程老师的本地可编辑副本 */
 const teachers = ref<CourseTeacherVO[]>([])
 
+const draftVersion = ref<number>()
+
 async function fetchTeachers(): Promise<ApiResponse<CourseTeacherVO[]> | undefined> {
   if (props.courseId === undefined) return undefined
   // `see=0` 是编辑态
-  return getCourseTeachers(props.courseId, false)
+  const version = await getCourseDraftVersion(props.courseId)
+  const result = await getCourseTeachers(props.courseId, false)
+  draftVersion.value = version
+  return result
 }
 
 const { data, loading } = useRequest(fetchTeachers, {
@@ -136,6 +146,11 @@ async function submit(_mode: WizardSaveMode): Promise<void> {
     ElMessage.error('请先保存基本信息')
     return
   }
+  const version = draftVersion.value
+  if (version == null) {
+    ElMessage.warning('课程草稿尚未加载，请刷新后重试')
+    return
+  }
   if (teachers.value.length === 0) {
     ElMessage.error('请至少设置一名教师')
     return
@@ -148,6 +163,7 @@ async function submit(_mode: WizardSaveMode): Promise<void> {
   try {
     await saveCourseTeachers({
       id: props.courseId,
+      version,
       teachers: teachers.value.map((teacher) => ({
         id: teacher.id,
         isShow: teacher.isShow !== false,
