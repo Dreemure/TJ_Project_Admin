@@ -35,19 +35,6 @@ export type ChartOption = ComposeOption<
   | LegendComponentOption
 >
 
-/**
- * tooltip 里显示数值。
- *
- * ECharts 的 `value` 类型是 `string | number | Date | 字典 | 数组`（因为一套类型要覆盖所有图表），
- * 直接塞进模板字符串会得到 `[object Object]`（lint 的 `typescript/no-base-to-string` 也会报错）。
- * 这里只认 string / number，其余一律显示 `-` —— tooltip 是给人看的，宁缺毋滥。
- */
-function toTooltipText(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '-'
-  return '-'
-}
-
 /** 指标的展示元数据 */
 export interface MetricMeta {
   /** 中文名（后端 `DataTypeEnum.name` 原文） */
@@ -66,8 +53,8 @@ export const METRIC_META: Record<number, MetricMeta> = {
   4: { label: '新增学员', unit: '人', seriesType: 'line' },
   5: { label: '客单价', unit: '元', seriesType: 'bar' },
   6: { label: '学员总数', unit: '人', seriesType: 'bar' },
-  7: { label: '日活用户', unit: '个', seriesType: 'bar' },
-  8: { label: '访客数', unit: '个', seriesType: 'bar' },
+  7: { label: '登录学员数', unit: '人', seriesType: 'bar' },
+  8: { label: '课程访客数', unit: '人', seriesType: 'line' },
   9: { label: '购买量', unit: '笔', seriesType: 'line' },
 }
 
@@ -97,8 +84,6 @@ export interface BoardMetricBinding {
    * 只影响初始可见性，用户仍可在图例上自由切换 —— 老项目"最多同时选 2 个"的点击规则不再复刻。
    */
   selected?: boolean
-  /** 与同轴的第一条系列**叠加**显示（老项目 `客单价` 用 `barGap: '-100%'` 和订单金额叠着看） */
-  overlay?: boolean
 }
 
 /** 一个看板 tab 的完整配置 */
@@ -106,6 +91,7 @@ export interface BoardTabConfig {
   id: number
   /** tab 名（老项目 `main/index.vue` 的 `tableBar`） */
   name: string
+  description: string
   /** 请求参数 `types`：顺序即后端 `series` / `yAxis` 的顺序 */
   types: string
   /** 左右两根 y 轴的名字（老项目各组件写死或取后端系列名的口径） */
@@ -122,8 +108,9 @@ export const BOARD_TABS: [BoardTabConfig, BoardTabConfig, BoardTabConfig, BoardT
   {
     id: 1,
     name: '核心指标',
+    description: '含今天。访问量按课程详情浏览次数统计。',
     types: '2,3,4,1',
-    axisNames: ['订单金额（元）', '订单笔数（笔）'],
+    axisNames: ['订单金额（元）', '数量（次 / 笔 / 人）'],
     metrics: [
       { type: 2, axisIndex: 0, selected: true },
       { type: 3, axisIndex: 1, selected: true },
@@ -134,19 +121,21 @@ export const BOARD_TABS: [BoardTabConfig, BoardTabConfig, BoardTabConfig, BoardT
   {
     id: 2,
     name: '交易统计',
+    description: '订单金额按下单时的原金额统计，客单价为订单金额除以订单笔数。',
     types: '2,3,5',
     axisNames: ['金额（元）', '笔数（笔）'],
     metrics: [
       { type: 2, axisIndex: 0 },
       { type: 3, axisIndex: 1 },
-      { type: 5, axisIndex: 1, overlay: true },
+      { type: 5, axisIndex: 0 },
     ],
   },
   {
     id: 3,
     name: '用户统计',
+    description: '登录学员数按当天成功登录的学员去重。',
     types: '6,4,7',
-    axisNames: ['学员总数（人）', '新增学员（人）'],
+    axisNames: ['学员总数（人）', '当日人数'],
     metrics: [
       { type: 6, axisIndex: 0 },
       { type: 4, axisIndex: 1 },
@@ -156,6 +145,7 @@ export const BOARD_TABS: [BoardTabConfig, BoardTabConfig, BoardTabConfig, BoardT
   {
     id: 4,
     name: '流量统计',
+    description: '课程访客按登录用户去重，从采集启用日开始记录。购买量按已支付的订单统计。',
     types: '8,9',
     axisNames: ['访客数（人）', '购买量（笔）'],
     metrics: [
@@ -180,10 +170,6 @@ export function buildBoardOption(board: EchartsVO, tab: BoardTabConfig): ChartOp
   const series: (BarSeriesOption | LineSeriesOption)[] = []
   const legendData: string[] = []
   const legendSelected: Record<string, boolean> = {}
-  /** tooltip 里要展示的峰值/谷值/单位：下标 = **渲染出来的**系列下标，和 ECharts 的 `seriesIndex` 对齐 */
-  const peaks: string[] = []
-  const valleys: string[] = []
-  const units: string[] = []
 
   tab.metrics.forEach((binding, index) => {
     // 后端按请求的 types 顺序返回，所以用同一个下标配对；少给一条就直接跳过，不画空线
@@ -191,7 +177,7 @@ export function buildBoardOption(board: EchartsVO, tab: BoardTabConfig): ChartOp
     const points = (raw?.data ?? []).map((value) =>
       typeof value === 'number' && Number.isFinite(value) ? value : null,
     )
-    if (!raw || points.length === 0) return
+    if (!raw || !points.some((point) => point !== null)) return
 
     const meta = METRIC_META[binding.type]
     const name = raw.name?.trim() || meta?.label || `指标${binding.type}`
@@ -200,13 +186,10 @@ export function buildBoardOption(board: EchartsVO, tab: BoardTabConfig): ChartOp
 
     legendData.push(name)
     if (binding.selected === false) legendSelected[name] = false
-    peaks.push(raw.max ?? '')
-    valleys.push(raw.min ?? '')
-    units.push(meta?.unit ?? '')
 
     // 老项目把后端给的均值画成一条 markLine（label 直接显示均值）
     const markLine: BarSeriesOption['markLine'] =
-      average === undefined
+      average === undefined || average <= 0
         ? undefined
         : {
             silent: true,
@@ -219,13 +202,14 @@ export function buildBoardOption(board: EchartsVO, tab: BoardTabConfig): ChartOp
             ],
           }
 
-    if (meta?.seriesType === 'line') {
+    if (meta?.seriesType === 'line' || binding.type === 8) {
       series.push({
         name,
         type: 'line',
         yAxisIndex: binding.axisIndex,
         data: points,
         itemStyle: { color },
+        symbolSize: 6,
         markLine,
         legendHoverLink: false,
       })
@@ -236,8 +220,6 @@ export function buildBoardOption(board: EchartsVO, tab: BoardTabConfig): ChartOp
         yAxisIndex: binding.axisIndex,
         data: points,
         barWidth: 16,
-        // 客单价与订单金额叠在同一根轴上对比（老项目 barGap: '-100%'）
-        barGap: binding.overlay ? '-100%' : undefined,
         itemStyle: { borderRadius: [8, 8, 0, 0], color },
         markLine,
         legendHoverLink: false,
@@ -249,16 +231,14 @@ export function buildBoardOption(board: EchartsVO, tab: BoardTabConfig): ChartOp
   if (series.length === 0) return null
 
   const yAxis = tab.axisNames.map((name, index) => {
-    const axis = axisList[index]
     return {
       type: 'value' as const,
       name,
       // 双轴必须显式指定左右：不指定时两根轴会叠在同一边
       position: index === 0 ? ('left' as const) : ('right' as const),
       nameTextStyle: { color: AXIS_NAME_COLOR, padding: [0, 0, 0, index === 0 ? 24 : 0] },
-      min: finiteOrUndefined(axis?.min),
-      max: finiteOrUndefined(axis?.max),
-      interval: finiteOrUndefined(axis?.interval),
+      // 同一根轴可用于多条可见系列，由 ECharts 按当前图例选择自动计算范围。
+      min: 0,
       axisLabel: { color: AXIS_LABEL_COLOR },
       splitLine: { lineStyle: { color: SPLIT_LINE_COLOR } },
     }
@@ -266,26 +246,11 @@ export function buildBoardOption(board: EchartsVO, tab: BoardTabConfig): ChartOp
 
   const tooltip: TooltipComponentOption = {
     trigger: 'axis',
+    renderMode: 'richText',
     axisPointer: { type: 'line' },
     backgroundColor: 'rgba(255, 255, 255, 0.96)',
     borderColor: '#e5e5e5',
     textStyle: { color: AXIS_LABEL_COLOR, fontSize: 12 },
-    // 老项目的 tooltip 是一段手写 HTML（还依赖 lodash 取峰值/谷值）；这里保留信息量、去掉 HTML 拼接
-    formatter: (params) => {
-      const list = Array.isArray(params) ? params : [params]
-      const first = list[0]
-      if (!first) return ''
-      const rows = list.map((item) => {
-        const marker = typeof item.marker === 'string' ? item.marker : ''
-        const value = Array.isArray(item.value) ? item.value[item.value.length - 1] : item.value
-        const index = item.seriesIndex ?? -1
-        const peak = peaks[index]
-        const valley = valleys[index]
-        const line = `${marker}${item.seriesName ?? ''}：${toTooltipText(value)}${units[index] ?? ''}`
-        return `${line}<br/>峰值 ${toTooltipText(peak)}　谷值 ${toTooltipText(valley)}`
-      })
-      return `${first.name}<br/>${rows.join('<br/>')}`
-    },
   }
 
   return {
@@ -350,15 +315,16 @@ export function buildCategoryPieOption(list: CourseInfo[], metric: RankMetric): 
   if (data.length === 0) return null
 
   const unit = metricUnit(metric)
-  const seriesName = metric === 'orderAmount' ? '课程金额' : '新增学员'
+  const seriesName = metric === 'orderAmount' ? '实付金额' : '学员数'
 
   return {
     tooltip: {
       trigger: 'item',
+      renderMode: 'richText',
       backgroundColor: 'rgba(255, 255, 255, 0.96)',
       borderColor: '#e5e5e5',
       textStyle: { color: AXIS_LABEL_COLOR, fontSize: 12 },
-      formatter: `{b}<br/>${seriesName}：{c} ${unit}（{d}%）`,
+      formatter: `{b}\n${seriesName}：{c} ${unit}（{d}%）`,
     },
     legend: { type: 'scroll', bottom: 0, textStyle: { color: AXIS_NAME_COLOR } },
     series: [
@@ -397,11 +363,12 @@ export function buildCourseRankOption(list: CourseInfo[], metric: RankMetric): C
   return {
     tooltip: {
       trigger: 'axis',
+      renderMode: 'richText',
       axisPointer: { type: 'shadow' },
       backgroundColor: 'rgba(255, 255, 255, 0.96)',
       borderColor: '#e5e5e5',
       textStyle: { color: AXIS_LABEL_COLOR, fontSize: 12 },
-      formatter: `{b}<br/>{c} ${unit}`,
+      formatter: `{b}\n{c} ${unit}`,
     },
     grid: { left: 8, right: 56, top: 16, bottom: 8, containLabel: true },
     xAxis: {
@@ -418,7 +385,7 @@ export function buildCourseRankOption(list: CourseInfo[], metric: RankMetric): C
     },
     series: [
       {
-        name: metric === 'orderAmount' ? '课程金额' : '新增学员',
+        name: metric === 'orderAmount' ? '实付金额' : '学员数',
         type: 'bar',
         barWidth: 12,
         data: rows.map((row) => row.value),

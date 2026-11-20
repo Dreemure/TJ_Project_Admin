@@ -35,6 +35,7 @@ const MAX_TIMER_DELAY = 2_147_000_000
 
 let refreshPromise: Promise<string | null> | null = null
 let refreshTimer: ReturnType<typeof setTimeout> | null = null
+let sessionGeneration = 0
 
 /**
  * 单飞刷新：同一时刻只允许一个刷新请求，所有调用方复用结果。
@@ -43,9 +44,11 @@ let refreshTimer: ReturnType<typeof setTimeout> | null = null
  */
 export function tryRefreshToken(): Promise<string | null> {
   if (!refreshPromise) {
-    refreshPromise = refreshWithBrowserLock().finally(() => {
-      refreshPromise = null
+    const generation = sessionGeneration
+    const pending = refreshWithBrowserLock(generation).finally(() => {
+      if (refreshPromise === pending) refreshPromise = null
     })
+    refreshPromise = pending
   }
   return refreshPromise
 }
@@ -54,19 +57,23 @@ export function tryRefreshToken(): Promise<string | null> {
  * 同源多标签页共享同一个 HttpOnly refresh Cookie。支持 Web Locks 的浏览器串行化刷新，
  * 避免两个标签页同时提交旧 JTI（新版服务端只允许 refresh token 成功使用一次）。
  */
-async function refreshWithBrowserLock(): Promise<string | null> {
+async function refreshWithBrowserLock(generation: number): Promise<string | null> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request('admin-session-refresh', performRefresh)
+    return navigator.locks.request('admin-session-refresh', () => performRefresh(generation))
   }
-  return performRefresh()
+  return performRefresh(generation)
 }
 
-async function performRefresh(): Promise<string | null> {
+async function performRefresh(generation: number): Promise<string | null> {
+  if (generation !== sessionGeneration) return null
+
   try {
-    const resp: AxiosResponse<RefreshTokenResponse> = await axios.get(
-      `${host}${AUTH_API_PREFIX}/accounts/admin/refresh`,
+    const resp: AxiosResponse<RefreshTokenResponse> = await axios.post(
+      `${host}${AUTH_API_PREFIX}/v2/accounts/admin/refresh`,
+      undefined,
       { withCredentials: true, timeout: 5000 },
     )
+    if (generation !== sessionGeneration) return null
 
     const token = resp.status === 200 && resp.data?.code === 200 ? resp.data.data : ''
     if (!token) {
@@ -80,7 +87,7 @@ async function performRefresh(): Promise<string | null> {
     scheduleTokenRefresh(token)
     return token
   } catch {
-    expireLocalSession()
+    if (generation === sessionGeneration) expireLocalSession()
     return null
   }
 }
@@ -140,4 +147,10 @@ export function cancelTokenRefresh(): void {
     clearTimeout(refreshTimer)
     refreshTimer = null
   }
+}
+
+export function invalidateTokenRefresh(): void {
+  sessionGeneration++
+  refreshPromise = null
+  cancelTokenRefresh()
 }

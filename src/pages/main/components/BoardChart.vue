@@ -21,12 +21,15 @@ const props = defineProps<{
   height?: string
 }>()
 
-const { data, loading } = useRequest(() => getBoardData({ types: props.tab.types }), {
-  // 显式实例化泛型：打断 options → onError → mutate → 返回类型的循环推断（见 docs/migration-conventions.md §4）
-  formatResult: unwrapData<EchartsVO>,
-  // tab 变了要重新取数（父级即使不重新挂载组件也不会拿到上一个 tab 的数据）
-  refreshDeps: [() => props.tab.types],
-})
+const { data, loading, error, refresh } = useRequest(
+  () => getBoardData({ types: props.tab.types }),
+  {
+    // 显式实例化泛型：打断 options → onError → mutate → 返回类型的循环推断（见 docs/migration-conventions.md §4）
+    formatResult: unwrapData<EchartsVO>,
+    // tab 变了要重新取数（父级即使不重新挂载组件也不会拿到上一个 tab 的数据）
+    refreshDeps: [() => props.tab.types],
+  },
+)
 // ⚠️ 不传 `initialData`：vue-hooks-plus 2.x 按**服务端原始返回**（`ApiResponse<EchartsVO>`）声明它，
 // 不是按 formatResult 之后的数据声明，传了必定 `TS2769 No overload matches this call`。
 // 请求失败时 data 是 undefined → 下面的 `option` 为 null → 渲染 el-empty，不画空坐标系。
@@ -37,12 +40,23 @@ const option = computed(() => (data.value ? buildBoardOption(data.value, props.t
 
 <template>
   <div>
-    <!-- loading 直接透给容器：由它决定"画图 / 骨架 / 空状态"，三种状态的判定顺序见 EchartsBox -->
+    <div class="mb-12px flex flex-wrap items-center justify-between gap-8px">
+      <p class="ft-12 ft-cl-des">{{ tab.description }}</p>
+      <el-button link type="primary" :loading="loading" @click="refresh">刷新看板</el-button>
+    </div>
+    <el-alert
+      v-if="error && !loading"
+      :title="option ? '刷新失败，当前显示上次读取结果。' : '数据看板加载失败，请刷新重试。'"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
     <EchartsBox
+      v-if="option || !error || loading"
       :option="option"
       :loading="loading"
       :height="height ?? '380px'"
-      empty-text="暂无看板数据（后端统计任务未接入，接口返回的是空系列）"
+      empty-text="暂无看板数据"
     />
   </div>
 </template>

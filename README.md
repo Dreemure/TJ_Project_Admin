@@ -90,6 +90,20 @@ pnpm test:e2e       # Playwright（需要先 build，preview 在 4173）
 
 ## 接口与联调
 
+### 本地学习环境登录
+
+打开 [管理端登录页](http://localhost:8082/login)。
+
+| 项目   | 默认值        |
+| ------ | ------------- |
+| 用户名 | `admin`       |
+| 手机号 | `13500010002` |
+| 密码   | `admin`       |
+
+通过 `deploy.ps1 -DemoAccounts` 或 `kubectl apply -k k8s/local-apps` 启用本机演示配置后，用户服务会在没有员工账号时创建演示管理员。已有账号及修改过的密码会保留。
+登录时填写页面图片上的四位验证码，点击图片可刷新。验证码由浏览器生成和校验，用于演示表单交互。
+服务器部署默认关闭演示配置，通过 `tj-bootstrap-admin` Secret 设置首个管理员。详见后端的 Kubernetes 部署手册。
+
 - 后端网关 `tj-gateway` 端口 **10010**（`TJ_Project_Api/docker/nacos/gateway-service.yaml`），
   路由规则 `Path=/<服务名>/** + StripPrefix=1`，因此请求地址形如 `http://localhost:10010/course/v2/...`。
 - 登录：`POST /auth/v2/accounts/admin/login` 返回**访问令牌字符串**，刷新令牌在名为

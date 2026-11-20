@@ -16,9 +16,9 @@ export interface LoginFormDTO {
   type: number
   /** 用户名（type=1 时使用） */
   username?: string
-  /** 手机号（type=2 时使用） */
+  /** 手机号（密码登录可用手机号，短信登录必填） */
   cellPhone?: string
-  /** 密码（type=1 时使用，后端是 MD5 后的密文） */
+  /** 密码（type=1）或短信验证码（type=2） */
   password?: string
   /** 记住我：为 true 时刷新 Cookie 的生命周期是 7 天，否则只到关闭浏览器 */
   rememberMe?: boolean
@@ -34,9 +34,9 @@ export function adminLogin(params: LoginFormDTO): Promise<ApiResponse<string>> {
   return request.post(`${AUTH_API_PREFIX}/v2/accounts/admin/login`, params)
 }
 
-/** 退出登录：服务端删掉 Redis 里的 JTI，并清掉两个刷新 Cookie */
+/** 撤销当前管理端会话并清除管理端刷新 Cookie。 */
 export function logout(): Promise<ApiResponse<void>> {
-  return request.post(`${AUTH_API_PREFIX}/v2/accounts/logout`)
+  return request.post(`${AUTH_API_PREFIX}/v2/accounts/admin/logout`)
 }
 
 /** 管理端在线会话（时间字段是 ISO-8601 字符串）。 */

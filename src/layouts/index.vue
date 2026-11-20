@@ -36,7 +36,7 @@ const breadcrumbs = computed<string[]>(() => {
   const title = typeof route.meta.title === 'string' ? route.meta.title : ''
   const top = menuList.find((node) => node.path === activeMenu.value)
   const topTitle = top?.title ?? ''
-  return title && title !== topTitle ? [topTitle, title] : [topTitle || title]
+  return topTitle && title && title !== topTitle ? [topTitle, title] : [topTitle || title]
 })
 
 /** 当前用户名（后端 `UserDetailVO.name`；老项目取的是 `adminUserInfo.name`） */
@@ -194,17 +194,24 @@ const handleLogout = (): void => {
         </div>
 
         <div class="fx-al-ct">
-          <!-- 真实头像图（老项目 30px 圆头像）+ 竖分隔线 + 退出图标 -->
-          <img class="user-avatar" :src="avatarUrl" alt="" @error="onAvatarError" />
-          <span class="ft-14">{{ userName }}</span>
+          <router-link to="/my" class="user-profile fx-al-ct ft-14" title="个人中心">
+            <img class="user-avatar" :src="avatarUrl" alt="" @error="onAvatarError" />
+            <span>{{ userName }}</span>
+          </router-link>
           <span class="header-vline" />
-          <span class="logout-btn" title="退出登录" @click="handleLogout">
-            <svg viewBox="0 0 24 24">
+          <button
+            type="button"
+            class="logout-btn"
+            title="退出登录"
+            aria-label="退出登录"
+            @click="handleLogout"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-2H5V5h5V3Zm6.2 3.4-1.4 1.4L17.2 11H9v2h8.2l-2.4 3.2 1.4 1.4L21 12l-4.8-5.6Z"
               />
             </svg>
-          </span>
+          </button>
         </div>
       </el-header>
 
@@ -415,6 +422,14 @@ const handleLogout = (): void => {
 }
 
 /* 用户区：真实头像（老项目用 30px 圆头像）+ 竖分隔线 + 退出图标 */
+.user-profile {
+  color: inherit;
+
+  &:hover {
+    color: var(--color-hover);
+  }
+}
+
 .user-avatar {
   width: 30px;
   height: 30px;
@@ -438,6 +453,9 @@ const handleLogout = (): void => {
 .logout-btn {
   display: flex;
   align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 
   svg {

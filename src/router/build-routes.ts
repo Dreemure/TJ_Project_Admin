@@ -8,7 +8,7 @@
  */
 import type { RouteRecordRaw } from 'vue-router'
 
-/** 后台首页是工作台；`/` 必须重定向过去，否则会渲染 `src/pages/index.vue` 这个空壳 */
+/** 后台根路径重定向到工作台。 */
 const homeRedirect: RouteRecordRaw = {
   path: '/',
   redirect: '/main',
@@ -30,12 +30,7 @@ export function buildRouteList(autoRoutes: readonly RouteRecordRaw[]): RouteReco
   return [homeRedirect, ...getPageRoutes(autoRoutes), catchAllRedirect]
 }
 
-/**
- * 文件式路由生成的页面路由（已去掉自动生成的 `/`）。
- *
- * 单独导出是为了兼容 `src/stores/permission.ts`：老项目用它做基于角色的菜单过滤，
- * 这里保持同一份列表，避免两处各算一遍。
- */
+/** 过滤根路径，避免文件式路由覆盖显式首页重定向。 */
 export function getPageRoutes(autoRoutes: readonly RouteRecordRaw[]): RouteRecordRaw[] {
   return autoRoutes.filter((route) => route.path !== '/')
 }

@@ -41,18 +41,9 @@ const env = (import.meta.env.MODE || 'development') as ProxyEnv | 'mock'
 const defaultHost = proxy[env as ProxyEnv]?.host ?? proxy.development.host
 
 /**
- * 接口地址的**构建期覆盖**，用于容器化部署（见 `Dockerfile` 与
- * `TJ_Project_Api/docker/docker-compose.yaml`）。
- *
- * <p>`src/config/proxy.ts` 那张表是按 `MODE` 索引的，生产地址写死在源码里；
- * 容器部署需要指向 compose 里的网关（宿主端口 10010），而那个地址因环境而异 ——
- * 给一个环境变量出口，比为部署改源码安全得多。</p>
- *
- * <p><b>未设置时行为与改动前完全一致</b>：走 `??` 右侧原来那一行。
- * 所以本地开发、现有 CI、原有部署都不受影响。</p>
- *
- * <p>⚠️ 这是**构建期**变量（Vite 会把它内联进产物），改它必须重新构建，
- * 运行时改环境变量无效。</p>
+ * Vite 在构建时把 `VITE_API_HOST` 写入静态产物。部署到 Kubernetes 时，
+ * 使用浏览器可访问的网关地址，例如本机转发地址或服务器 API 域名。
+ * 未配置时使用当前 Vite 模式的地址。
  */
 const apiHostOverride = import.meta.env.VITE_API_HOST as string | undefined
 const host =

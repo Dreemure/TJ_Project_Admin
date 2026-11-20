@@ -1224,16 +1224,6 @@
     right: 18px;
   }
 }
-:deep(.el-table__body-wrapper) {
-  height: 500px !important; /*给一个固定高度*/
-  overflow-y: auto; /*y轴溢出显示滚动条*/
-  &::-webkit-scrollbar {
-    width: 4px; /* y轴滚动条宽度 */
-    height: 4px; /* x轴滚动条宽度 */
-    background-color: #f5f5f5; /*滚动条背景*/
-  }
-}
-
 /* 滑块内阴影+圆角 */
 ::-webkit-scrollbar-thumb {
   border-radius: 10px;

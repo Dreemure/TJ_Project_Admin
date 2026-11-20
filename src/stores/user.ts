@@ -14,6 +14,7 @@ import {
   SESSION_REFRESHED_EVENT,
   cancelTokenRefresh,
   getTokenExpiresAt,
+  invalidateTokenRefresh,
   scheduleTokenRefresh,
   tryRefreshToken,
 } from '@/utils/refreshToken'
@@ -55,7 +56,7 @@ export const useUserStore = defineStore(
     }
 
     const logout = (): void => {
-      cancelTokenRefresh()
+      invalidateTokenRefresh()
       token.value = ''
       userInfo.value = createInitUserInfo()
       sessionStorage.removeItem(TOKEN_NAME)
@@ -64,7 +65,7 @@ export const useUserStore = defineStore(
     }
 
     const removeToken = (): void => {
-      cancelTokenRefresh()
+      invalidateTokenRefresh()
       token.value = ''
       sessionStorage.removeItem(TOKEN_NAME)
     }

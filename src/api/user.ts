@@ -19,7 +19,7 @@ import request from '@/utils/request'
  *
  * 事实来源（三处一致）：
  *   - `UserType.java`：`STAFF(1,"其他员工") / STUDENT(2,"学生") / TEACHER(3,"老师")`
- *   - `db/schema.sql`：`user.type` 列注释 `1-员工, 2-普通学员，3-老师`
+ *   - `TJ_Project_Api/db/schema.sql`：`user.type` 列注释 `1-员工, 2-普通学员，3-老师`
  *   - `UserDTO.java`：`@EnumValid({1,2,3})` + `@Schema("用户类型，1-其他员工,2-普通学员，3-老师")`
  *
  * ⚠️ 不要照抄 "1 学员 / 2 教师 / 3 后台用户" 那种说法：教师建成 2 就变成学员，

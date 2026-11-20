@@ -2,20 +2,13 @@
 /**
  * 登录页（迁移自 `tj-admin/src/pages/login/index.vue` + `components/LoginPass.vue`）。
  *
- * 与老项目的差异：
- *   - 老项目把账号密码**写死在源码里**（`13500010002` / `admin`）并预填到输入框，
- *     这里只保留 placeholder，不预填任何凭据；
- *   - 老项目登录成功后调的是 `/us/users/me`（旧前缀），本项目走 `/user/v2/users/me`；
- *   - 老项目"退出登录"只是清 sessionStorage，这里登录前先 `logout()` 走服务端失效。
- *
- * 布局：用 `blank` 布局（`src/layouts/blank.vue`），不套后台主框架 —— 这正是
- * `vite-plugin-vue-layouts` 的按路由 meta 指定布局的能力。
+ * 登录表单始终由服务端校验账号和密码，图片验证码只在页面内校验。
  */
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
-import { adminLogin, type LoginFormDTO } from '@/api/auth'
+import { adminLogin } from '@/api/auth'
 import { getCurrentUser } from '@/api/user'
 import { useUserStore } from '@/stores/user'
 
@@ -33,24 +26,42 @@ const userStore = useUserStore()
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 
-const form = ref<LoginFormDTO>({
-  type: 1,
-  cellPhone: '',
+const form = ref({
+  account: '',
   password: '',
+  captcha: '',
   rememberMe: false,
 })
 
-/** 与老项目 `verifyPone` 完全一致的正则（迁移时不改动校验口径） */
-const PHONE_REGEX = /^(13[0-9]|14[01456879]|15[0-35-9]|16[2567]|17[0-8]|18[0-9]|19[0-35-9])\d{8}$/
+const CAPTCHA_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const CAPTCHA_LENGTH = 4
+const captchaAngles = [-12, 8, -7, 11]
 
-const rules: FormRules<LoginFormDTO> = {
-  cellPhone: [
-    { required: true, message: '手机号为空，请输入手机号！', trigger: 'blur' },
-    { pattern: PHONE_REGEX, message: '手机号格式错误，请重新输入', trigger: 'blur' },
-  ],
-  password: [
-    { required: true, message: '密码为空，请输入密码！', trigger: 'blur' },
-    { min: 4, max: 16, message: '密码格式错误，请重新输入！', trigger: 'blur' },
+function generateCaptcha(): string {
+  const random = crypto.getRandomValues(new Uint8Array(CAPTCHA_LENGTH))
+  return Array.from(random, (value) =>
+    CAPTCHA_ALPHABET.charAt(value % CAPTCHA_ALPHABET.length),
+  ).join('')
+}
+
+const captchaCode = ref(generateCaptcha())
+
+function refreshCaptcha(): void {
+  captchaCode.value = generateCaptcha()
+  form.value.captcha = ''
+  formRef.value?.clearValidate('captcha')
+}
+
+const rules: FormRules<typeof form.value> = {
+  account: [{ required: true, whitespace: true, message: '请输入用户名或手机号', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  captcha: [
+    { required: true, whitespace: true, message: '请输入图片验证码', trigger: 'blur' },
+    {
+      validator: (_rule, value: string) =>
+        value.trim().toUpperCase() === captchaCode.value || new Error('验证码不正确'),
+      trigger: 'blur',
+    },
   ],
 }
 
@@ -61,17 +72,23 @@ function resolveRedirect(): string {
 }
 
 async function handleSubmit(): Promise<void> {
-  const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
   if (submitting.value) return
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid || submitting.value) return
 
   submitting.value = true
   try {
-    // 1. 登录拿 token（后端只返回令牌字符串，不含用户信息）
-    const loginRes = await adminLogin(form.value)
+    const account = form.value.account.trim()
+    const loginRes = await adminLogin({
+      type: 1,
+      ...(/^1\d{10}$/.test(account) ? { cellPhone: account } : { username: account }),
+      password: form.value.password,
+      rememberMe: form.value.rememberMe,
+    })
     const token = loginRes?.data
     if (!token) {
       ElMessage.error('登录失败：服务端未返回令牌')
+      refreshCaptcha()
       return
     }
     // 换账号时不要短暂展示上一个管理员残留的昵称/头像。
@@ -89,8 +106,8 @@ async function handleSubmit(): Promise<void> {
     ElMessage.success('登录成功！')
     await router.push(resolveRedirect())
   } catch {
-    // 拦截器已统一提示错误，这里只负责复位提交态
     userStore.removeToken()
+    refreshCaptcha()
   } finally {
     submitting.value = false
   }
@@ -127,10 +144,16 @@ async function handleSubmit(): Promise<void> {
         :rules="rules"
         label-width="0"
         class="login-form"
-        @keyup.enter="handleSubmit"
+        @submit.prevent="handleSubmit"
       >
-        <el-form-item prop="cellPhone">
-          <el-input v-model="form.cellPhone" placeholder="请输入手机号" maxlength="11">
+        <el-form-item prop="account">
+          <el-input
+            v-model="form.account"
+            aria-label="用户名或手机号"
+            autocomplete="username"
+            placeholder="请输入用户名或手机号"
+            maxlength="32"
+          >
             <!-- 前置图标：老项目用 `#prepend` 插槽放 icon_user.png / icon_pass.png，
                  并用 scoped 样式把它绝对定位成一个左侧的灰色方块（见下方 <style>） -->
             <template #prepend>
@@ -139,12 +162,52 @@ async function handleSubmit(): Promise<void> {
           </el-input>
         </el-form-item>
 
-        <el-form-item prop="password" class="pass">
-          <el-input v-model="form.password" type="password" placeholder="请输入密码" show-password>
+        <el-form-item prop="password">
+          <el-input
+            v-model="form.password"
+            aria-label="密码"
+            autocomplete="current-password"
+            type="password"
+            placeholder="请输入密码"
+            show-password
+          >
             <template #prepend>
               <img src="@/assets/icon_pass.png" alt="" />
             </template>
           </el-input>
+        </el-form-item>
+
+        <el-form-item prop="captcha">
+          <div class="login-captcha">
+            <el-input
+              v-model="form.captcha"
+              aria-label="图片验证码"
+              autocomplete="off"
+              placeholder="请输入验证码"
+              :maxlength="CAPTCHA_LENGTH"
+            />
+            <button
+              type="button"
+              class="login-captcha__image"
+              aria-label="刷新图片验证码"
+              title="点击刷新图片验证码"
+              :disabled="submitting"
+              @click="refreshCaptcha"
+            >
+              <svg width="104" height="40" viewBox="0 0 104 40" aria-hidden="true">
+                <path d="M0 26 Q30 7 53 24 T104 16 M5 34 Q42 18 96 32" />
+                <text
+                  v-for="(character, index) in captchaCode"
+                  :key="index"
+                  :x="19 + index * 22"
+                  y="28"
+                  :rotate="captchaAngles[index]"
+                >
+                  {{ character }}
+                </text>
+              </svg>
+            </button>
+          </div>
         </el-form-item>
 
         <el-form-item>
@@ -165,11 +228,10 @@ async function handleSubmit(): Promise<void> {
             所以换成 button 不会改变视觉。
           -->
           <button
-            type="button"
+            type="submit"
             class="bt button primary"
             :class="submitting ? 'cur-na opacity-60' : ''"
             :disabled="submitting"
-            @click="handleSubmit"
           >
             {{ submitting ? '登录中…' : '登 录' }}
           </button>
@@ -187,30 +249,28 @@ async function handleSubmit(): Promise<void> {
  */
 .login-page {
   position: relative;
-  height: 100vh;
-  overflow: hidden;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 24px 16px;
+  place-items: center;
 }
 
 .login-video {
-  display: inline-block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
 .login-card {
-  position: absolute;
-  top: 30%;
-  left: 50%;
-  z-index: 9;
-  width: 400px;
-  max-width: calc(100vw - 32px);
-  margin: 0 auto;
-  padding: 58px 59px 46px;
+  position: relative;
+  width: min(100%, 400px);
+  padding: 38px clamp(24px, 7vw, 52px) 28px;
   background: #fff;
   border-radius: 34px;
   box-shadow: 0 2px 5px 3px rgb(0 0 0 / 10%);
-  transform: translateX(-50%);
   box-sizing: border-box;
 }
 
@@ -227,7 +287,54 @@ async function handleSubmit(): Promise<void> {
 }
 
 .login-form {
-  margin-top: 40px;
+  margin-top: 24px;
+
+  :deep(.el-form-item__error) {
+    position: static;
+    flex: 0 0 100%;
+    padding-top: 4px;
+    line-height: 1.4;
+  }
+
+  :deep(.el-form-item:last-child) {
+    margin-bottom: 0;
+  }
+}
+
+.login-captcha {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  align-items: stretch;
+
+  :deep(.el-input) {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+.login-captcha__image {
+  display: grid;
+  flex: 0 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #ffdbd0;
+  border-radius: 6px;
+  background: #fff2ed;
+  cursor: pointer;
+
+  path {
+    fill: none;
+    stroke: #e9a18c;
+    stroke-width: 1;
+  }
+
+  text {
+    fill: #803d2a;
+    font: 700 23px monospace;
+    text-anchor: middle;
+    user-select: none;
+  }
 }
 
 /**
@@ -249,11 +356,6 @@ async function handleSubmit(): Promise<void> {
   padding: 0 30px;
   border: 0 none;
   font-family: inherit;
-}
-
-/* 密码项在老项目里额外留 40px 下边距（.pass），保持相同节奏 */
-.pass {
-  margin-bottom: 40px;
 }
 
 /**
@@ -285,7 +387,7 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
-:deep(.el-input__wrapper) {
+:deep(.el-input-group--prepend .el-input__wrapper) {
   padding-left: 60px;
   border-radius: 6px;
 }

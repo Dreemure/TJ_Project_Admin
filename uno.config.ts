@@ -186,13 +186,4 @@ export default defineConfig({
       'bg-[var(--color-btnSubbackground)] text-ink hover:bg-[var(--color-btnbackground)] active:bg-[var(--color-btnbackground)] hover:text-white active:text-white',
     ],
   ],
-
-  preflights: [
-    {
-      // 图片自适应兜底：课程封面/用户头像经常是外链图
-      getCSS: () => `
-        img { max-width: 100%; }
-      `,
-    },
-  ],
 })

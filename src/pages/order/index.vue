@@ -74,7 +74,8 @@ const query = reactive<OrderDetailPageQuery>({
 })
 
 /** 「下单时间」区间。老项目默认填今天，这里保留（清空后不下发这两个参数） */
-const orderTimeRange = ref<[string, string] | null>([formatYear(), formatYear()])
+const today = formatYear()
+const orderTimeRange = ref<[string, string] | null>([`${today} 00:00:00`, `${today} 23:59:59`])
 
 /**
  * 支付方式下拉。
