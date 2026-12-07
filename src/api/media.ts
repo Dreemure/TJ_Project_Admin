@@ -21,6 +21,7 @@ import { MEDIA_API_PREFIX } from '@/api/prefix'
 import type { ApiResponse, Id, PageDTO, PageQuery } from '@/api/types'
 import { TOKEN_NAME } from '@/config/global'
 import request from '@/utils/request'
+import { buildProof } from '@/utils/sign'
 
 // ============================================================
 //  类型（字段逐个对齐后端 VO / DTO，不做"更好听"的重命名）
@@ -203,6 +204,7 @@ export interface UploadFileHandle {
  *
  * 所以这里用原生 XHR 自己发，并且：
  *   - 鉴权头与 `utils/request.ts` 同源（sessionStorage 里的 `adminToken`，裸 token，不加 `Bearer`）；
+ *   - DPoP 证明与共享实例一致：先 `buildProof` 再发送，生成失败只降级为不带 DPoP 头；
  *   - `baseURL` 直接取共享实例上的配置，不再抄一份 `@/config/proxy` 的环境判断；
  *   - **不设超时**（大文件传几分钟正常，共享实例是 8s，会把上传掐断）。
  *
@@ -256,7 +258,24 @@ export function uploadFile(file: File, onProgress?: (percent: number) => void): 
 
     const form = new FormData()
     form.append('file', file)
-    xhr.send(form)
+
+    // 与共享实例的拦截器一致：先挂 DPoP 证明再发送；证明生成失败只降级为不带 DPoP 头，
+    // 不阻断上传（后端启用 DPoP 后缺头会被 401，错误照常走上面的 load 分支提示）。
+    // 走原生 XHR 是因为 multipart 的 boundary 与「上传中」的真实取消，见函数头注释。
+    let aborted = false
+    xhr.addEventListener('abort', () => {
+      aborted = true
+    })
+    void buildProof('POST', `${MEDIA_API_PREFIX}/v2/files`, token ?? undefined)
+      .then((proof) => {
+        xhr.setRequestHeader('DPoP', proof)
+      })
+      .catch((error) => {
+        console.warn('[DPoP] 上传请求证据生成失败，本次请求将不带 DPoP 头发送', error)
+      })
+      .finally(() => {
+        if (!aborted) xhr.send(form)
+      })
   })
 
   return { promise, abort: () => xhr.abort() }
