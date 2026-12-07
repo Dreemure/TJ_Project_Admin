@@ -5,11 +5,12 @@
  * 401 重试、路由恢复和到期前主动续期共用同一个 Promise，避免多个并发请求
  * 同时消费同一个 refresh JTI。
  */
-import axios, { type AxiosResponse } from 'axios'
+import axios, { AxiosHeaders, type AxiosResponse } from 'axios'
 
 import { AUTH_API_PREFIX } from '@/api/prefix'
 import { SESSION_HINT_KEY, TOKEN_NAME } from '@/config/global'
 import proxy from '@/config/proxy'
+import { applyDpopProof } from './sign'
 
 type ProxyEnv = keyof typeof proxy
 const env = (import.meta.env.MODE || 'development') as ProxyEnv | 'mock'
@@ -68,11 +69,20 @@ async function performRefresh(generation: number): Promise<string | null> {
   if (generation !== sessionGeneration) return null
 
   try {
-    const resp: AxiosResponse<RefreshTokenResponse> = await axios.post(
-      `${host}${AUTH_API_PREFIX}/v2/accounts/admin/refresh`,
-      undefined,
-      { withCredentials: true, timeout: 5000 },
-    )
+    const refreshUrl = `${host}${AUTH_API_PREFIX}/v2/accounts/admin/refresh`
+    const refreshHeaders = new AxiosHeaders()
+    // refresh 请求不带 ath：此时 access token 已过期或即将过期
+    await applyDpopProof({
+      method: 'POST',
+      baseURL: host,
+      url: refreshUrl,
+      headers: refreshHeaders,
+    })
+    const resp: AxiosResponse<RefreshTokenResponse> = await axios.post(refreshUrl, undefined, {
+      withCredentials: true,
+      timeout: 5000,
+      headers: refreshHeaders,
+    })
     if (generation !== sessionGeneration) return null
 
     const token = resp.status === 200 && resp.data?.code === 200 ? resp.data.data : ''

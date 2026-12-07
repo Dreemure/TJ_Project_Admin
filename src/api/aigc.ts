@@ -1,4 +1,4 @@
-import { applySignature } from '@/utils/sign'
+import { applyDpopProof } from '@/utils/sign'
 import { tryRefreshToken } from '@/utils/refreshToken'
 import proxy from '@/config/proxy'
 import { TOKEN_NAME } from '@/config/global'
@@ -37,7 +37,7 @@ export async function aiFetch(
   if (token) headers.set('authorization', token)
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   const url = host.replace(/\/+$/, '') + '/aigc' + path
-  await applySignature({ method: init.method ?? 'GET', url, headers })
+  await applyDpopProof({ method: init.method ?? 'GET', url, headers })
   const response = await fetch(url, { ...init, headers, credentials: 'include' })
   if (response.status === 401 && retry && (await tryRefreshToken()))
     return aiFetch(path, init, false)
