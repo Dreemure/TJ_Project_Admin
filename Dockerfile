@@ -58,7 +58,7 @@ RUN test -f dist/index.html || (echo "构建产物缺少 dist/index.html" && exi
 # ---------------------------------------------------------------------------
 # 阶段 2：运行
 # ---------------------------------------------------------------------------
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:1.28-alpine AS runtime
 
 # ⚠️ 必须**两个文件一起拷**：nginx 的 `add_header` 是"当前层级只要有一条，
 #    就完全不再继承上层"，安全头片段要在每个用了 add_header 的 location 里
