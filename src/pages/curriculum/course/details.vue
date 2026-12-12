@@ -26,6 +26,7 @@ import {
 import { fenToYuan, sameId } from '@/api/types'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { formatDateTime, formatSeconds } from '@/utils/datetime'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 definePage({
   meta: {
@@ -239,8 +240,8 @@ if (!courseId.value) {
           />
           <p class="ft-14 ft-cl-2 marg-tp-15">课程介绍：{{ baseInfo.introduce || '-' }}</p>
           <p class="ft-14 ft-cl-2 marg-tp-10">适用人群：{{ baseInfo.usePeople || '-' }}</p>
-          <!-- 详情是富文本：后端返回的是 HTML 片段，用 v-html 渲染（内容来自后台编辑器，非用户输入） -->
-          <div v-if="baseInfo.detail" class="course-detail marg-tp-15" v-html="baseInfo.detail" />
+          <!-- 详情是富文本：后端返回 HTML 片段，渲染前先过白名单净化，防止内容注入 -->
+          <div v-if="baseInfo.detail" class="course-detail marg-tp-15" v-html="sanitizeHtml(baseInfo.detail)" />
         </div>
       </div>
 
