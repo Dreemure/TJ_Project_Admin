@@ -177,6 +177,17 @@ instance.interceptors.response.use(
       return refreshToken(err)
     }
 
+    if (status === 429) {
+      const raw = (err.response?.headers as Record<string, unknown> | undefined)?.['retry-after']
+      const seconds = Number(raw)
+      ElMessage.warning(
+        Number.isFinite(seconds) && seconds > 0
+          ? `请求过于频繁，请 ${Math.ceil(seconds)} 秒后再试`
+          : '请求过于频繁，请稍后再试',
+      )
+      return Promise.reject(err)
+    }
+
     if (status === 409) {
       ElMessage.warning(err.response?.data?.msg ?? '数据已变更，请刷新后重新编辑')
       return Promise.reject(err)
