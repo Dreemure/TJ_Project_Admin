@@ -150,8 +150,10 @@ export function findMenuPermission(path: string): PermissionCode | undefined {
 
   walk(menuList)
 
-  return matches
+  const sorted = matches
     .filter((entry) => path === entry.path || path.startsWith(`${entry.path}/`))
     .sort((a, b) => b.path.length - a.path.length)
-    .at(0)?.code
+
+  // 不用 `Array.prototype.at`：tsconfig 的 lib 是 ES2020，CI（tsgo）会报 TS2550
+  return sorted[0]?.code
 }

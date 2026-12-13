@@ -15,11 +15,16 @@ import { expect, test } from '@playwright/test'
  */
 
 /** 写入一个假 token：布局挂载只要求"本地有 token"，接口失败由拦截器提示，不影响渲染 */
+/** 可解码的假 JWT：roleId=1（超管），保证菜单/路由守卫放行 */
+const FAKE_JWT = `e2e.${Buffer.from(JSON.stringify({ roleId: 1, perm: [] })).toString('base64url')}.sig`
+
 async function seedToken(page: import('@playwright/test').Page): Promise<void> {
-  await page.addInitScript(() => {
-    window.sessionStorage.setItem('adminToken', 'e2e-fake-token')
+  await page.addInitScript((token) => {
+    // 必须是可解码的 JWT：菜单/路由守卫按 token 里的 roleId/perm 过滤，
+    // 纯字符串会被当成「无任何权限」，订单管理等有 code 的菜单会被隐藏。
+    window.sessionStorage.setItem('adminToken', token)
     window.sessionStorage.setItem('adminUserInfo', JSON.stringify({ name: 'e2e' }))
-  })
+  }, FAKE_JWT)
 }
 
 test('未登录访问受保护路由会被重定向到登录页', async ({ page }) => {
@@ -104,7 +109,7 @@ test('图片验证码阻止错误提交，刷新后可用键盘登录', async ({
 test('新标签页恢复后台会话并按完整时间查询当天订单', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('adminSessionHint', '1'))
   await page.route('**/auth/v2/accounts/admin/refresh', (route) =>
-    route.fulfill({ json: { code: 200, data: 'e2e-fake-token' } }),
+    route.fulfill({ json: { code: 200, data: FAKE_JWT } }),
   )
   const isOrderPage = (url: URL) => url.pathname.endsWith('/trade/v2/order-details/page')
   await page.route(isOrderPage, (route) =>
@@ -116,7 +121,7 @@ test('新标签页恢复后台会话并按完整时间查询当天订单', async
   await expect(page).toHaveURL(/\/order$/)
   const request = await orderRequest
   const dates = new URL(request.url()).searchParams
-  expect(request.headers().authorization).toBe('e2e-fake-token')
+  expect(request.headers().authorization).toBe(FAKE_JWT)
   expect(dates.get('orderStartTime')).toMatch(/^\d{4}-\d{2}-\d{2} 00:00:00$/)
   expect(dates.get('orderEndTime')).toMatch(/^\d{4}-\d{2}-\d{2} 23:59:59$/)
 })
