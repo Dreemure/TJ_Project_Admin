@@ -76,13 +76,20 @@ pnpm dev            # 开发（默认 5173）
 pnpm build          # 类型检查 + 构建（并行）
 pnpm build-only     # 只构建
 pnpm preview        # 预览构建产物（4173）
-pnpm type-check     # vue-tsc + TNB
-pnpm check          # vp check：格式 + lint + 类型（与 CI 的 quality job 一致）
+pnpm type-check     # vue-tsc + TNB（依次检查 app / node / vitest 三个 tsconfig 工程）
+pnpm check          # vp check：格式 + lint + 类型（与 CI 的 quality job 第一步一致）
 pnpm lint
 pnpm format
 pnpm test:unit      # vitest
-pnpm test:e2e       # Playwright（需要先 build，preview 在 4173）
+pnpm build-only && pnpm test:e2e --project=chromium   # E2E（与 CI 同款：先 build，preview 在 4173）
+pnpm exec playwright install && pnpm test:e2e         # E2E 全量三内核（chromium / firefox / webkit）
 ```
+
+> CI 的 e2e 只装、只跑 chromium（用例全部 mock，跨内核没有额外信息，见
+> [`docs/continuous-integration.md`](docs/continuous-integration.md)）。本地想跑全矩阵，
+> 先 `pnpm exec playwright install`，再 `pnpm run test:e2e`（**不带** `--project`）。
+> ⚠️ 写 `pnpm run test:e2e -- --project=chromium` 是无效的：pnpm 12 会把 `--` 原样转发，
+> Playwright 因此忽略 `--project`，仍然跑三个内核。
 
 > 本地如果遇到 pnpm 的"运行脚本前先校验依赖"导致的报错（仓库外的 store 锁），加
 > `--config.verify-deps-before-run=false` 即可，例如
@@ -135,9 +142,16 @@ pnpm test:e2e       # Playwright（需要先 build，preview 在 4173）
 
 ## 持续集成
 
-`.github/workflows/ci.yaml`：代码质量（`vp check` + `vue-tsc`）→ 单测 → 构建 → E2E（Playwright）→ 依赖审计，
-最后由 `ci-ok` 汇总检查（分支保护只需要勾这一个 check）。
+`.github/workflows/ci.yaml`：代码质量（`vp check` + `vue-tsc` 两个工程步骤）→ 单测 → 构建 → E2E（Playwright）→
+依赖审计（只报告不阻断），最后由 `ci-ok` 汇总检查（分支保护只需要勾这一个 check）。
 `.github/actions/setup` 统一了 Node/pnpm/依赖安装，`.github/dependabot.yml` 负责依赖与 Actions 的自动升级。
+
+E2E 在 CI 里**只装、只跑 chromium**：用例全部 `page.route` mock，跨 firefox / webkit 不会给出额外信息，
+却要 3 倍时间；`playwright install` 的参数与 `--project` **必须成对**（只装 chromium 却跑全部 project 会报
+`Executable doesn't exist`）。排查手册、job 表、本地复现命令见
+[`docs/continuous-integration.md`](docs/continuous-integration.md) ——
+其中 §5.1 记录了 2026-12-13 那次 `TS2550`：`tsconfig.vitest.json` 的 `"lib": []` 在 TNB（tsgo）下等于
+「一个 lib 都不加载」，测试间接引入的 `src/**` 会失去 ES2022 内置类型，而 `vp check` 不报这个工程。
 
 ## 已知限制
 

@@ -9,7 +9,14 @@
   "compilerOptions": {
     // Vitest runs in a different environment than the application code.
     // Adjust lib and types accordingly.
-    "lib": [],
+    //
+    // ⚠️ 不要写回 `"lib": []`。脚手架原样是空数组，TypeScript 会把"空"当没设置、
+    //    回落到 target 的默认 lib；而 TNB（tsgo 内核）把空数组当成"一个 lib 都不加载"，
+    //    于是测试间接 import 到的 src/** 全部失去 ES2022 内置类型。
+    //    2026-12-13 的 CI run #38 就是这么红的：`src/config/menu.ts` 用了 `Array#at()`，
+    //    app / node 工程都绿，只有本工程报 `error TS2550: Property 'at' does not exist`。
+    //    显式声明 lib（与 @vue/tsconfig 的 dom 配置一致），别依赖"空数组=默认值"。
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "jsdom"],
 
     // `vue-tsc --build` produces a .tsbuildinfo file for incremental type-checking.
