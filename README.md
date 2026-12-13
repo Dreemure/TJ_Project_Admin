@@ -88,11 +88,21 @@ pnpm test:e2e       # Playwright（需要先 build，preview 在 4173）
 > `--config.verify-deps-before-run=false` 即可，例如
 > `pnpm --config.verify-deps-before-run=false run type-check`。
 
+## 环境变量
+
+只列变量名、默认值与用途，不包含任何真实密钥。
+
+| 变量            | 默认值                                                                                                                                                                       | 说明                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `VITE_API_HOST` | 按 `MODE` 取 `src/config/proxy.ts`：`local` 为 `http://localhost:10010`，`development` 为 `http://api.tianji.com`，`test`/`product` 为 `https://tjxt-user-t.itheima.net/api` | 构建期覆盖网关地址，末尾斜杠会被去掉 |
+
+> 本项目没有 `.env` 入库；本地需要覆盖时新建 `.env.local`，不要提交。
+
 ## 接口与联调
 
 ### 本地学习环境登录
 
-打开 [管理端登录页](http://localhost:8082/login)。
+打开 [管理端登录页](http://localhost:5173/login)（`pnpm dev` 默认端口；若端口被占用以终端输出为准）。
 
 | 项目   | 默认值        |
 | ------ | ------------- |
@@ -136,3 +146,15 @@ pnpm test:e2e       # Playwright（需要先 build，preview 在 4173）
   工作台与订单页写死的统计数字、0 字节的 `video.vue` 路由等（清单见 `docs/tj-admin-inventory.md` §6）。
 - 老项目文档中不存在的管理能力（审批流、导出、题库批量导入、优惠券定向发放等）**没有臆造接口**，
   对应入口一律降级或省略，并在代码注释里写明原因。
+
+## 许可
+
+本项目采用 [MIT License](LICENSE) 开源。
+
+Copyright (c) 2026 TJ Project contributors
+
+本项目最初用于学习与技术研究，部分业务场景复刻自黑马程序员「天机学堂」课程项目；第三方依赖、课程素材与商标仍归各自权利人所有。
+
+## 安全
+
+漏洞报告方式与支持版本见 [SECURITY.md](SECURITY.md)。
