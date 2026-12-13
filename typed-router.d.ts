@@ -178,6 +178,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/result/403': RouteRecordInfo<
+      '/result/403',
+      '/result/403',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/result/404': RouteRecordInfo<
       '/result/404',
       '/result/404',
@@ -403,6 +410,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/refund/details.vue': {
       routes:
         | '/refund/details'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/result/403.vue': {
+      routes:
+        | '/result/403'
       views:
         | never
       pathParamNames:

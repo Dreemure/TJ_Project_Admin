@@ -6,6 +6,8 @@
  * 老项目模板里还有一个"删除"动作但被注释掉了，且后端没有删除用户的接口，所以这里不提供。
  */
 import type { StaffVO } from '@/api/user'
+import { PERMISSION } from '@/config/permission-codes'
+import { usePermission } from '@/stores/permission'
 import { formatTimeOrdinary } from '@/utils/datetime'
 
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -42,6 +44,7 @@ const emit = defineEmits<{
 }>()
 
 const { toggling, toggle } = useUserStatus(() => emit('refresh'))
+const { has } = usePermission()
 
 /**
  * el-table 插槽给出的行类型是 Element Plus 自己的 `DefaultRow`（`Record<PropertyKey, any>`），
@@ -99,6 +102,7 @@ const {
       <template #default="{ row }">
         <!-- 禁用状态不能编辑 / 重置密码（老项目是把这两个按钮置灰） -->
         <el-button
+          v-if="has(PERMISSION.USER_MANAGE)"
           link
           type="primary"
           :disabled="row.status === 0"
@@ -107,6 +111,7 @@ const {
           编辑
         </el-button>
         <el-button
+          v-if="has(PERMISSION.USER_MANAGE)"
           link
           :type="row.status === 0 ? 'success' : 'danger'"
           :loading="toggling"
@@ -114,7 +119,13 @@ const {
         >
           {{ row.status === 1 ? '禁用' : '启用' }}
         </el-button>
-        <el-button link type="primary" :disabled="row.status === 0" @click="openReset(rowOf(row))">
+        <el-button
+          v-if="has(PERMISSION.USER_RESET_PASSWORD)"
+          link
+          type="primary"
+          :disabled="row.status === 0"
+          @click="openReset(rowOf(row))"
+        >
           重置密码
         </el-button>
       </template>

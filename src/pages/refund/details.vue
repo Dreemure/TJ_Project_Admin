@@ -20,7 +20,9 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getRefundDetail, type RefundApplyVO } from '@/api/refund'
 import { unwrapData } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
+import { usePermission } from '@/stores/permission'
 
 import AllApprovedDialog from './components/AllApprovedDialog.vue'
 import ApprovalPanel from './components/ApprovalPanel.vue'
@@ -62,8 +64,9 @@ if (refundId.value) {
 
 const detail = computed<RefundApplyVO | undefined>(() => data.value)
 
-/** 待审批才显示两个保存按钮（老项目 `fromData.value.status === 1`） */
-const editable = computed(() => detail.value?.status === 1)
+/** 待审批且当前账号有退款审批权限，才显示两个保存按钮 */
+const { has } = usePermission()
+const editable = computed(() => detail.value?.status === 1 && has(PERMISSION.REFUND_MANAGE))
 
 function handleBack(): void {
   void router.push('/refund')

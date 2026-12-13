@@ -16,12 +16,17 @@ import { useBoolean, useRequest } from 'vue-hooks-plus'
 
 import { getCategoryTree, type CategoryListDTO, type CategoryVO } from '@/api/category'
 import { unwrapData } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
+import { usePermission } from '@/stores/permission'
 
 import CategoryForm from './components/CategoryForm.vue'
 import Search from './components/Search.vue'
 import TableList from './components/TableList.vue'
 
 definePage({ meta: { title: '课程分类' } })
+
+/** 按钮级权限：分类增删改要求 course:manage（待后端补 @RequirePrivilege） */
+const { has } = usePermission()
 
 /** 查询条件（由 Search 子组件透传上来，接口失败时也保持上一次条件不变） */
 const query = ref<CategoryListDTO>({})
@@ -90,7 +95,9 @@ function handleReset(): void {
     <div class="page-card">
       <div class="fx-sb marg-bt-15">
         <span class="ft-16 ft-wt-600">课程分类</span>
-        <el-button type="primary" @click="handleAdd(null)">新增一级分类</el-button>
+        <el-button v-if="has(PERMISSION.COURSE_MANAGE)" type="primary" @click="handleAdd(null)">
+          新增一级分类
+        </el-button>
       </div>
 
       <TableList

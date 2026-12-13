@@ -29,6 +29,8 @@ import {
   type ApproveFormDTO,
   type RefundApplyVO,
 } from '@/api/refund'
+import { PERMISSION } from '@/config/permission-codes'
+import { usePermission } from '@/stores/permission'
 
 const props = defineProps<{
   /** 退款详情（父页面取数，提交时只需要 id / status） */
@@ -53,8 +55,9 @@ const form = reactive<Omit<ApproveFormDTO, 'id'>>({
   remark: '',
 })
 
-/** 待审批才显示表单，其余状态只读 */
-const editable = computed(() => props.detail?.status === 1)
+/** 待审批才显示表单，其余状态只读；没有退款权限的账号即使拿到链接也只看只读区块 */
+const { has } = usePermission()
+const editable = computed(() => props.detail?.status === 1 && has(PERMISSION.REFUND_MANAGE))
 
 /**
  * 审批意见的必填只在「拒绝」时生效。
@@ -93,6 +96,10 @@ const opinionText = computed(() => props.detail?.approveOpinion || '无')
  */
 async function handleSubmit(next: boolean): Promise<void> {
   if (submitting.value) return
+  if (!has(PERMISSION.REFUND_MANAGE)) {
+    ElMessage.warning('你没有退款审批权限')
+    return
+  }
   const id = props.detail?.id
   if (id == null) {
     ElMessage.warning('缺少退款单 id，无法审批')

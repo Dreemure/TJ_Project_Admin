@@ -13,6 +13,8 @@
 import router from '@/router'
 import { logout as logoutServer } from '@/api/auth'
 import { WHITE_LIST_ROUTES } from '@/config/global'
+import { findMenuPermission } from '@/config/menu'
+import { usePermissionStore } from '@/stores/permission'
 import { useUserStore } from '@/stores/user'
 import { progress } from '@/utils/progress'
 
@@ -42,6 +44,14 @@ router.beforeEach(async (to) => {
     if (!restored) {
       return { path: '/login', query: { redirect: to.fullPath } }
     }
+  }
+
+  // 菜单/路由权限：`menu.ts` 里配置了 code 的路径，没有对应权限码就送到 403。
+  // 未配置 code 的路径（工作台、助手知识库、媒资管理）仍然登录即可访问。
+  const permissionStore = usePermissionStore()
+  const requiredCode = findMenuPermission(to.path)
+  if (requiredCode && !permissionStore.has(requiredCode)) {
+    return { path: '/result/403', query: { redirect: to.fullPath } }
   }
 
   return true

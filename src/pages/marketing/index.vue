@@ -31,6 +31,8 @@ import {
 } from '@/api/marketing'
 import type { SkeletonColumn } from '@/components/skeleton'
 import { unwrapData, type PageDTO } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
+import { usePermission } from '@/stores/permission'
 import { formatDateTime, formatTime } from '@/utils/datetime'
 
 import Grant from './components/Grant.vue'
@@ -58,6 +60,8 @@ const COLUMNS: SkeletonColumn[] = [
 ]
 
 const router = useRouter()
+/** 按钮级权限：新增/编辑/发放/暂停/兑换码/删除都要求 promotion:manage */
+const { has } = usePermission()
 
 /** 查询条件：`el-select` 清空后写回 undefined，axios 会自动丢掉这些参数 */
 interface CouponQueryForm {
@@ -251,7 +255,9 @@ async function handleDelete(row: CouponPageVO): Promise<void> {
     <div class="page-card">
       <div class="fx-sb marg-bt-15">
         <span class="ft-16 ft-wt-600">优惠券管理</span>
-        <el-button type="primary" @click="handleAdd">新增优惠券</el-button>
+        <el-button v-if="has(PERMISSION.PROMOTION_MANAGE)" type="primary" @click="handleAdd">
+          新增优惠券
+        </el-button>
       </div>
 
       <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页 / 排序时表格保留旧数据 + v-loading 遮罩，不替换 -->
@@ -324,27 +330,34 @@ async function handleDelete(row: CouponPageVO): Promise<void> {
             >
               查看
             </el-button>
-            <el-button v-else link type="primary" @click="handleEdit(toCouponRow(row))"
+            <el-button
+              v-if="row.status === 1 && has(PERMISSION.PROMOTION_MANAGE)"
+              link
+              type="primary"
+              @click="handleEdit(toCouponRow(row))"
               >编辑</el-button
             >
+            <template v-if="has(PERMISSION.PROMOTION_MANAGE)">
+              <el-button
+                v-if="row.status === 1 || row.status === 5"
+                link
+                type="primary"
+                @click="handleGrantOpen(toCouponRow(row))"
+              >
+                发放
+              </el-button>
+              <el-button
+                v-else
+                link
+                type="primary"
+                :disabled="row.status !== 2 && row.status !== 3"
+                @click="handlePause(toCouponRow(row))"
+              >
+                暂停
+              </el-button>
+            </template>
             <el-button
-              v-if="row.status === 1 || row.status === 5"
-              link
-              type="primary"
-              @click="handleGrantOpen(toCouponRow(row))"
-            >
-              发放
-            </el-button>
-            <el-button
-              v-else
-              link
-              type="primary"
-              :disabled="row.status !== 2 && row.status !== 3"
-              @click="handlePause(toCouponRow(row))"
-            >
-              暂停
-            </el-button>
-            <el-button
+              v-if="has(PERMISSION.PROMOTION_MANAGE)"
               link
               type="primary"
               :disabled="row.obtainWay !== 2 || row.status === 1"
@@ -353,6 +366,7 @@ async function handleDelete(row: CouponPageVO): Promise<void> {
               查看兑换码
             </el-button>
             <el-button
+              v-if="has(PERMISSION.PROMOTION_MANAGE)"
               link
               type="danger"
               :disabled="row.status !== 1"

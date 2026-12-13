@@ -17,6 +17,8 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getCoursePage, type CoursePageQuery, type CoursePageVO } from '@/api/course'
 import { unwrapData, type PageDTO } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
+import { usePermission } from '@/stores/permission'
 import type { SkeletonColumn } from '@/components/skeleton'
 
 import Search from './components/Search.vue'
@@ -50,6 +52,8 @@ const COLUMNS: SkeletonColumn[] = [
 ]
 
 const router = useRouter()
+/** 按钮级权限：新增/编辑/上下架/删除都要求 course:manage（待后端补 @RequirePrivilege） */
+const { has } = usePermission()
 
 /**
  * 状态页签定义。
@@ -163,7 +167,9 @@ function handleAdd(): void {
     <div class="page-card">
       <div class="fx-sb marg-bt-15">
         <span class="ft-16 ft-wt-600">课程管理</span>
-        <el-button type="primary" @click="handleAdd">新增课程</el-button>
+        <el-button v-if="has(PERMISSION.COURSE_MANAGE)" type="primary" @click="handleAdd">
+          新增课程
+        </el-button>
       </div>
 
       <el-tabs :model-value="activeTab" class="marg-bt-10" @update:model-value="handleTabChange">

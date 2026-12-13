@@ -13,6 +13,8 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { deleteCategory, disableOrEnableCategory, type CategoryVO } from '@/api/category'
+import { PERMISSION } from '@/config/permission-codes'
+import { usePermission } from '@/stores/permission'
 import { formatTimeOrdinary } from '@/utils/datetime'
 
 defineProps<{
@@ -38,6 +40,9 @@ const emit = defineEmits<{
 function toCategoryRow(row: Record<PropertyKey, unknown>): CategoryVO {
   return row as unknown as CategoryVO
 }
+
+/** 行操作权限：分类增删改要求 course:manage */
+const { has } = usePermission()
 
 /** 禁用 / 启用：禁用前先确认，启用直接生效（对齐老项目行为） */
 async function handleToggleStatus(row: CategoryVO): Promise<void> {
@@ -133,7 +138,7 @@ async function handleDelete(row: CategoryVO): Promise<void> {
     <el-table-column label="操作" fixed="right" min-width="265">
       <template #default="{ row }">
         <el-button
-          v-if="row.level !== 3"
+          v-if="has(PERMISSION.COURSE_MANAGE) && row.level !== 3"
           link
           type="primary"
           @click="emit('add', toCategoryRow(row))"
@@ -141,11 +146,21 @@ async function handleDelete(row: CategoryVO): Promise<void> {
           {{ row.level === 1 ? '添加二级分类' : '添加三级分类' }}
         </el-button>
         <!-- 三级分类下不能再挂子分类，保留一个置灰按钮让层级限制可见（对齐老项目） -->
-        <el-button v-else link disabled>添加三级分类</el-button>
-
-        <el-button link type="primary" @click="emit('edit', toCategoryRow(row))">编辑</el-button>
+        <el-button v-else-if="has(PERMISSION.COURSE_MANAGE)" link disabled>
+          添加三级分类
+        </el-button>
 
         <el-button
+          v-if="has(PERMISSION.COURSE_MANAGE)"
+          link
+          type="primary"
+          @click="emit('edit', toCategoryRow(row))"
+        >
+          编辑
+        </el-button>
+
+        <el-button
+          v-if="has(PERMISSION.COURSE_MANAGE)"
           link
           :type="row.status === 1 ? 'warning' : 'primary'"
           @click="handleToggleStatus(toCategoryRow(row))"
@@ -154,6 +169,7 @@ async function handleDelete(row: CategoryVO): Promise<void> {
         </el-button>
 
         <el-button
+          v-if="has(PERMISSION.COURSE_MANAGE)"
           link
           type="danger"
           :disabled="row.status === 1"

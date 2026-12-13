@@ -15,7 +15,9 @@ import { ref } from 'vue'
 
 import { getStaffPage, type StaffVO } from '@/api/user'
 import type { Id } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
 import type { SkeletonColumn } from '@/components/skeleton'
+import { usePermission } from '@/stores/permission'
 
 import { useUserPage } from '../components/use-user-page'
 import Edit from './components/edit.vue'
@@ -23,6 +25,9 @@ import Search from './components/Search.vue'
 import TableList from './components/TableList.vue'
 
 definePage({ meta: { title: '后台用户管理' } })
+
+/** 按钮级权限：新增后台用户要求 user:manage */
+const { has } = usePermission()
 
 /**
  * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
@@ -69,7 +74,9 @@ function handleEdit(row: StaffVO): void {
     <div class="page-card">
       <div class="fx-sb marg-bt-15">
         <span class="ft-16 ft-wt-600">后台用户管理</span>
-        <el-button type="primary" @click="handleAdd">新增后台用户</el-button>
+        <el-button v-if="has(PERMISSION.USER_MANAGE)" type="primary" @click="handleAdd">
+          新增后台用户
+        </el-button>
       </div>
 
       <TableList

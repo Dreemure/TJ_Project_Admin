@@ -20,7 +20,9 @@ import { useRequest } from 'vue-hooks-plus'
 
 import { getNotePage, hideNote, type NoteAdminPageQuery, type NoteAdminVO } from '@/api/note'
 import { unwrapData, type Id, type PageDTO } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
 import type { SkeletonColumn } from '@/components/skeleton'
+import { usePermission } from '@/stores/permission'
 import { joinChapterSection, tableTimeFormatter } from '../components/table-helpers'
 
 definePage({ meta: { title: '笔记管理' } })
@@ -44,6 +46,8 @@ const COLUMNS: SkeletonColumn[] = [
 ]
 
 const router = useRouter()
+/** 按钮级权限：隐藏/显示笔记要求 learning:manage（后端已校验） */
+const { has } = usePermission()
 
 /** 查询条件（分页参数名必须是 `pageNo` / `pageSize`） */
 const query = ref<NoteAdminPageQuery & { pageNo: number; pageSize: number }>({
@@ -245,10 +249,22 @@ async function handleHide(id: Id): Promise<void> {
         <el-table-column label="操作" fixed="right" align="center" min-width="115">
           <template #default="{ row }">
             <el-button link type="primary" @click="handleView(row.id)">查看</el-button>
-            <el-button v-if="!row.hidden" link type="danger" @click="handleHide(row.id)">
+            <el-button
+              v-if="!row.hidden && has(PERMISSION.LEARNING_MANAGE)"
+              link
+              type="danger"
+              @click="handleHide(row.id)"
+            >
               隐藏
             </el-button>
-            <el-button v-else link type="primary" @click="handleShow(row.id)">显示</el-button>
+            <el-button
+              v-else-if="has(PERMISSION.LEARNING_MANAGE)"
+              link
+              type="primary"
+              @click="handleShow(row.id)"
+            >
+              显示
+            </el-button>
           </template>
         </el-table-column>
 

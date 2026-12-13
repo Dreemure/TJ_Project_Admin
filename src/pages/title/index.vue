@@ -32,7 +32,9 @@ import {
   type QuestionPageVO,
 } from '@/api/question'
 import { unwrapData, sameId, type PageDTO } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
 import type { SkeletonColumn } from '@/components/skeleton'
+import { usePermission } from '@/stores/permission'
 import { useUserStore } from '@/stores/user'
 import { formatTime } from '@/utils/datetime'
 
@@ -61,6 +63,8 @@ const COLUMNS: SkeletonColumn[] = [
 
 const router = useRouter()
 const userStore = useUserStore()
+/** 按钮级权限：新增/编辑/删除题目都要求 exam:manage（后端 QuestionController 已校验） */
+const { has } = usePermission()
 
 /** 级联选择器选项：id 统一转字符串，避免雪花号 number/string 混用 */
 type CascaderOption = {
@@ -315,7 +319,9 @@ function handleDrawerOpen(row: QuestionPageVO): void {
     <!-- 表格区 -->
     <div class="page-card">
       <div class="fx-sb fx-al-ct marg-bt-15">
-        <el-button type="primary" @click="handleAdd">新增题目</el-button>
+        <el-button v-if="has(PERMISSION.EXAM_MANAGE)" type="primary" @click="handleAdd">
+          新增题目
+        </el-button>
         <div class="fx-al-ct">
           <el-checkbox v-model="checkAll" :indeterminate="isIndeterminate">全选</el-checkbox>
           <el-checkbox-group v-model="query.types" class="marg-lf-10" @change="handleTypeChange">
@@ -400,8 +406,22 @@ function handleDrawerOpen(row: QuestionPageVO): void {
         <el-table-column label="操作" fixed="right" min-width="180">
           <template #default="{ row }">
             <el-button link type="primary" @click="handleCheck(toQuestionRow(row))">查看</el-button>
-            <el-button link type="primary" @click="handleEdit(toQuestionRow(row))">编辑</el-button>
-            <el-button link type="danger" @click="handleDelete(toQuestionRow(row))">删除</el-button>
+            <el-button
+              v-if="has(PERMISSION.EXAM_MANAGE)"
+              link
+              type="primary"
+              @click="handleEdit(toQuestionRow(row))"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-if="has(PERMISSION.EXAM_MANAGE)"
+              link
+              type="danger"
+              @click="handleDelete(toQuestionRow(row))"
+            >
+              删除
+            </el-button>
           </template>
         </el-table-column>
         <template #empty>

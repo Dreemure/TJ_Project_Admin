@@ -22,10 +22,15 @@ import {
   type QuestionAdminVO,
 } from '@/api/qa'
 import { unwrapData, type Id, type PageDTO } from '@/api/types'
+import { PERMISSION } from '@/config/permission-codes'
 import type { SkeletonColumn } from '@/components/skeleton'
+import { usePermission } from '@/stores/permission'
 import { joinChapterSection, tableTimeFormatter } from './components/table-helpers'
 
 definePage({ meta: { title: '问答管理' } })
+
+/** 按钮级权限：隐藏/显示问答要求 learning:manage（后端已校验） */
+const { has } = usePermission()
 
 /**
  * 表格列宽（首屏骨架与真实表格共用，说明见 `order/index.vue` 的同一段注释）。
@@ -247,10 +252,22 @@ async function handleHide(id: Id): Promise<void> {
         <el-table-column label="操作" fixed="right" align="center" min-width="115">
           <template #default="{ row }">
             <el-button link type="primary" @click="handleView(row.id)">查看</el-button>
-            <el-button v-if="!row.hidden" link type="danger" @click="handleHide(row.id)">
+            <el-button
+              v-if="!row.hidden && has(PERMISSION.LEARNING_MANAGE)"
+              link
+              type="danger"
+              @click="handleHide(row.id)"
+            >
               隐藏
             </el-button>
-            <el-button v-else link type="primary" @click="handleShow(row.id)">显示</el-button>
+            <el-button
+              v-else-if="has(PERMISSION.LEARNING_MANAGE)"
+              link
+              type="primary"
+              @click="handleShow(row.id)"
+            >
+              显示
+            </el-button>
           </template>
         </el-table-column>
 

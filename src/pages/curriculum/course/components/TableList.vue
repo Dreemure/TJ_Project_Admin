@@ -25,6 +25,8 @@ import {
   upShelf,
   type CoursePageVO,
 } from '@/api/course'
+import { PERMISSION } from '@/config/permission-codes'
+import { usePermission } from '@/stores/permission'
 import { decimalsReplenish } from '@/utils/format'
 import { formatTimeOrdinary, isBeforeNow } from '@/utils/datetime'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -54,6 +56,8 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+/** 行操作权限：编辑/上下架/删除都要求 course:manage */
+const { has } = usePermission()
 
 /**
  * el-table 的插槽 `row` 是 Element Plus 的 `DefaultRow`（`Record<PropertyKey, any>`），
@@ -243,7 +247,7 @@ async function handleDelete(row: CoursePageVO): Promise<void> {
           </el-button>
 
           <el-button
-            v-if="row.status === 1 || row.status === 3"
+            v-if="(row.status === 1 || row.status === 3) && has(PERMISSION.COURSE_MANAGE)"
             link
             type="primary"
             @click="handleEdit(toCourseRow(row))"
@@ -252,28 +256,31 @@ async function handleDelete(row: CoursePageVO): Promise<void> {
           </el-button>
 
           <!-- 待上架 / 已下架：上架；只有走完 5 步（step === 5）才允许上架 -->
-          <el-button
-            v-if="props.status === 1 || props.status === 3"
-            link
-            type="warning"
-            :disabled="row.step !== 5"
-            @click="handleShelfToggle(toCourseRow(row))"
-          >
-            上架
-          </el-button>
+          <template v-if="has(PERMISSION.COURSE_MANAGE)">
+            <el-button
+              v-if="props.status === 1 || props.status === 3"
+              link
+              type="warning"
+              :disabled="row.step !== 5"
+              @click="handleShelfToggle(toCourseRow(row))"
+            >
+              上架
+            </el-button>
 
-          <!-- 已上架 / 已完结：下架；已完结的课程不允许下架 -->
-          <el-button
-            v-else
-            link
-            type="warning"
-            :disabled="row.status === 4"
-            @click="handleShelfToggle(toCourseRow(row))"
-          >
-            下架
-          </el-button>
+            <!-- 已上架 / 已完结：下架；已完结的课程不允许下架 -->
+            <el-button
+              v-else
+              link
+              type="warning"
+              :disabled="row.status === 4"
+              @click="handleShelfToggle(toCourseRow(row))"
+            >
+              下架
+            </el-button>
+          </template>
 
           <el-button
+            v-if="has(PERMISSION.COURSE_MANAGE)"
             link
             type="danger"
             :disabled="row.status !== 1"

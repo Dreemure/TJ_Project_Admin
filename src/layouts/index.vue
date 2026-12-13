@@ -16,8 +16,9 @@ import { ElMessageBox } from 'element-plus'
 import defaultAvatar from '@/assets/icon.jpeg'
 import newLogo from '@/assets/newlogo.png'
 import { logout as logoutSession } from '@/api/auth'
-import { findTopMenu, menuList } from '@/config/menu'
+import { findTopMenu, filterMenuList, menuList } from '@/config/menu'
 import { HOME_TAB, useTabsStore } from '@/stores/tabs-router'
+import { usePermissionStore } from '@/stores/permission'
 import { useUserStore } from '@/stores/user'
 import { cancelTokenRefresh } from '@/utils/refreshToken'
 
@@ -25,6 +26,15 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const tabsStore = useTabsStore()
+const permissionStore = usePermissionStore()
+
+/**
+ * 侧边栏只渲染当前账号有权限的菜单（无权限的项直接不出现）。
+ *
+ * 权限来自 access token 的 `perm` 声明，见 `src/stores/permission.ts`；
+ * 路由级拦截在 `src/permission.ts`，两边共用 `menu.ts` 的同一份 code。
+ */
+const visibleMenu = computed(() => filterMenuList(menuList, permissionStore.has))
 
 /** 侧边栏是否折叠 */
 const collapsed = ref(false)
@@ -34,7 +44,7 @@ const activeMenu = computed<string>(() => findTopMenu(route.path))
 /** 面包屑：一级 = 菜单名，二级 = 当前页 `meta.title`（与老项目 `fmeta` 的效果一致） */
 const breadcrumbs = computed<string[]>(() => {
   const title = typeof route.meta.title === 'string' ? route.meta.title : ''
-  const top = menuList.find((node) => node.path === activeMenu.value)
+  const top = visibleMenu.value.find((node) => node.path === activeMenu.value)
   const topTitle = top?.title ?? ''
   return topTitle && title && title !== topTitle ? [topTitle, title] : [topTitle || title]
 })
@@ -148,7 +158,7 @@ const handleLogout = (): void => {
         :unique-opened="true"
         @select="handleMenuSelect"
       >
-        <template v-for="node in menuList" :key="node.path">
+        <template v-for="node in visibleMenu" :key="node.path">
           <el-sub-menu v-if="node.children?.length" :index="node.path">
             <template #title>
               <svg class="menu-icon" viewBox="0 0 24 24"><path :d="node.icon" /></svg>

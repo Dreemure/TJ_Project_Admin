@@ -9,7 +9,13 @@
  */
 import { describe, expect, it } from 'vite-plus/test'
 
-import { findTopMenu, menuList } from '../config/menu'
+import { PERMISSION_CODES } from '../config/permission-codes'
+import { findTopMenu, menuList, type MenuNode } from '../config/menu'
+
+/** 菜单树里的所有叶子节点（没有 children 的项） */
+function leafMenus(nodes: MenuNode[]): MenuNode[] {
+  return nodes.flatMap((node) => (node.children?.length ? leafMenus(node.children) : [node]))
+}
 
 describe('menuList', () => {
   it('一级菜单 path 都是绝对路径且不重复', () => {
@@ -28,6 +34,30 @@ describe('menuList', () => {
       expect(node.title.length).toBeGreaterThan(0)
       expect(node.icon?.length ?? 0).toBeGreaterThan(0)
     }
+  })
+
+  it('菜单 code 全部来自集中常量，且常量本身不重复', () => {
+    expect(new Set(PERMISSION_CODES).size).toBe(PERMISSION_CODES.length)
+
+    const known = new Set<string>(PERMISSION_CODES)
+    const used = leafMenus(menuList)
+      .map((node) => node.code)
+      .filter((code): code is NonNullable<typeof code> => Boolean(code))
+
+    expect(used.length).toBeGreaterThan(0)
+    for (const code of used) expect(known.has(code)).toBe(true)
+  })
+
+  it('除公开菜单外，每个叶子菜单都声明了 code', () => {
+    // 工作台/助手知识库登录即可；媒资接口只要求登录，没有对应权限码
+    const publicPaths = new Set(['/knowledge', '/main', '/curriculum/media'])
+
+    const missing = leafMenus(menuList)
+      .filter((node) => !publicPaths.has(node.path))
+      .filter((node) => !node.code)
+      .map((node) => node.path)
+
+    expect(missing).toEqual([])
   })
 })
 
