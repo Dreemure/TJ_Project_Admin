@@ -18,8 +18,9 @@ import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestCo
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { SESSION_HINT_KEY, TOKEN_NAME, USER_KEY } from '../config/global'
-import proxy from '../config/proxy'
+import { getApiHost } from '../config/proxy'
 import { SESSION_EXPIRED_EVENT, cancelTokenRefresh, tryRefreshToken } from './refreshToken'
+import { reportError } from './report-error'
 import { applyDpopProof } from './sign'
 
 /**
@@ -36,21 +37,9 @@ async function goLogin(): Promise<void> {
 }
 
 // ========== 环境 / host ==========
-type ProxyEnv = keyof typeof proxy
-const env = (import.meta.env.MODE || 'development') as ProxyEnv | 'mock'
-const defaultHost = proxy[env as ProxyEnv]?.host ?? proxy.development.host
-
-/**
- * Vite 在构建时把 `VITE_API_HOST` 写入静态产物。部署到 Kubernetes 时，
- * 使用浏览器可访问的网关地址，例如本机转发地址或服务器 API 域名。
- * 未配置时使用当前 Vite 模式的地址。
- */
-const apiHostOverride = import.meta.env.VITE_API_HOST as string | undefined
-const host =
-  typeof apiHostOverride === 'string' && apiHostOverride.length > 0
-    ? // 去掉结尾斜杠：业务路径会自己拼 `/course/v2/...`
-      apiHostOverride.replace(/\/+$/, '')
-    : defaultHost
+// host 的解析规则（VITE_API_HOST 优先、按 Vite 模式回退、去掉结尾斜杠）统一在 config/proxy.ts，
+// 错误上报的 sendBeacon 也复用同一个函数，避免两处判断漂移。
+const host = getApiHost()
 
 // ========== 业务状态码 ==========
 const CODE = {
@@ -140,6 +129,22 @@ function promptLogin(title: string, message: string): void {
 }
 
 // ========== 响应拦截器 ==========
+/**
+ * 判断接口错误是否需要上报。
+ *
+ * <p>取消的请求（路由切换、重复提交）是预期行为，上报只会制造噪音；
+ * 上报接口自身（`/client-errors`）失败更不能再报，否则会递归。</p>
+ *
+ * @param err axios 错误
+ * @returns 需要上报时返回 true
+ */
+function shouldReportError(err: AxiosError): boolean {
+  if (axios.isCancel(err) || err.code === 'ERR_CANCELED') {
+    return false
+  }
+  return !err.config?.url?.includes('/client-errors')
+}
+
 instance.interceptors.response.use(
   (response) => {
     const body = response.data as { code?: number; msg?: string } | undefined
@@ -168,6 +173,8 @@ instance.interceptors.response.use(
 
     // 其它业务错误码：统一提示，并 reject 让调用方能进错误分支
     ElMessage.error(body.msg ?? `请求失败（错误码：${body.code}）`)
+    // 非登录态的业务错误上报到 tj-auth；上面的 401 系列已 return，不会重复上报
+    reportError(body.msg ?? `错误码：${body.code}`)
     return Promise.reject(new Error(body.msg ?? `错误码：${body.code}`))
   },
   async (err: AxiosError<{ msg?: string }>) => {
@@ -175,6 +182,11 @@ instance.interceptors.response.use(
 
     if (status === 401 && isLogin) {
       return refreshToken(err)
+    }
+
+    // 非 401 的接口错误（含 429/网络错误）上报；取消的请求和上报接口自身除外
+    if (shouldReportError(err)) {
+      reportError(err)
     }
 
     if (status === 429) {

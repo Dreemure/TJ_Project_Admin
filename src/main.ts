@@ -9,6 +9,7 @@ import router from './router'
 // 引入它就等于在应用启动时完成注册。这样 `utils/datetime.ts` 是唯一 import dayjs 的地方，
 // 不会出现"某个页面单独 import dayjs 却忘了 extend(duration)"的运行时 undefined。
 import './utils/datetime'
+import { reportError } from './utils/report-error'
 
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
@@ -73,5 +74,31 @@ echarts.use([
   UniversalTransition,
   CanvasRenderer,
 ])
+
+/**
+ * 全局错误上报。
+ *
+ * <p>三个入口覆盖前端能"悄悄出错"的主要路径：</p>
+ * <ol>
+ *   <li>{@code window.onerror}：同步运行时错误；</li>
+ *   <li>{@code window.onunhandledrejection}：没人 catch 的 Promise（接口错误最常见）；</li>
+ *   <li>{@code app.config.errorHandler}：Vue 组件渲染 / 生命周期 / watcher 里的异常。</li>
+ * </ol>
+ *
+ * <p>同一 message 1 分钟内只报一次、整体最多 5 条/分钟，且只报 message/stack/url，
+ * 详见 `utils/report-error.ts`。这里仍保留 console 输出，方便本地开发直接看到。</p>
+ */
+window.onerror = (message, _source, _lineno, _colno, error) => {
+  reportError(error ?? message)
+}
+
+window.onunhandledrejection = (event) => {
+  reportError(event.reason)
+}
+
+app.config.errorHandler = (error, _instance, info) => {
+  console.error(`[vue] ${info}`, error)
+  reportError(error)
+}
 
 app.mount('#app')
