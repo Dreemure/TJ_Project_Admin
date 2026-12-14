@@ -24,9 +24,9 @@ import request from '@/utils/request'
 
 /**
  * 题目类型，等同后端题型字典：
- * `1` 单选题 / `2` 多选题 / `3` 不定向选择 / `4` 判断题。
+ * `1` 单选题 / `2` 多选题 / `3` 不定向选择 / `4` 判断题 / `5` 主观题。
  */
-export type QuestionType = 1 | 2 | 3 | 4
+export type QuestionType = 1 | 2 | 3 | 4 | 5
 
 /** 难易程度：`1` 简单 / `2` 中等 / `3` 困难 */
 export type QuestionDifficulty = 1 | 2 | 3
@@ -51,6 +51,7 @@ export const QUESTION_TYPE_OPTIONS: DictOption<QuestionType>[] = [
   { value: 2, label: '多选题' },
   { value: 3, label: '不定向选择' },
   { value: 4, label: '判断题' },
+  { value: 5, label: '主观题' },
 ]
 
 /** 难易程度：来源老项目 `commonData.js#difficultyData`（1 简单 / 2 中等 / 3 困难） */
@@ -115,6 +116,8 @@ export function splitAnswer(answer?: string | null): number[] {
  * 顺序跟着 `answer` 里的序号走（老项目抽屉页也是这个口径）。
  */
 export function formatCorrectAnswer(type?: number | null, answer?: string | null): string {
+  if (!answer) return ''
+  if (type === 5) return answer
   const answers = splitAnswer(answer)
   if (answers.length === 0) return ''
   if (type === 4) return getJudgeAnswerLabel(answers[0])
@@ -255,13 +258,15 @@ export function deleteQuestion(id: Id): Promise<ApiResponse<void>> {
 }
 
 /**
- * 题目名称是否已存在：老项目 `checkName`。
+ * 题目名称是否可用：老项目 `checkName`。
  *
- * `GET /exam/v2/questions/checkName?name=xxx`，返回 `Boolean`（true = 已存在）。
- * 后端**不支持排除自身**，所以编辑模式回到原名称时必须跳过这次校验。
+ * `GET /exam/v2/questions/checkName?name=xxx&id=yyy`，返回 `Boolean`（true = 可用/不存在，false = 已存在）。
+ * 编辑态传入 `id` 以在后端排除当前题目自身。
  */
-export function checkQuestionName(name: string): Promise<ApiResponse<boolean>> {
-  return request.get(`${EXAM_API_PREFIX}/v2/questions/checkName`, { params: { name } })
+export function checkQuestionName(name: string, id?: Id): Promise<ApiResponse<boolean>> {
+  return request.get(`${EXAM_API_PREFIX}/v2/questions/checkName`, {
+    params: id !== undefined && id !== '' ? { name, id } : { name },
+  })
 }
 
 /**

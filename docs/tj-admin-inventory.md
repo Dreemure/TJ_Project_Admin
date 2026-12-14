@@ -1671,17 +1671,17 @@ import 了 `debug/src/browser` 的 `log` —— 未使用，且 **`debug` 并未
 
 | # | 功能 | 阻塞原因 | 需要什么 |
 |---|---|---|---|
-| 1 | 课程列表汇总卡片 —— 课程总数量 81 / 上架课程 27 / 下架课程 11 / 待上架课程 12 / 完结课程 31 | 老项目固定数字；当前重建页面已删除这组没有数据来源的卡片 | 如要恢复，补课程统计接口后再展示 |
-| 2 | 订单列表汇总卡片 —— 累计订单金额 12.56 / 待支付 1.56 / 已关闭 0.56 / 已退款 1.00 / 实收 9.44（万元） | 老项目固定数字；当前重建页面已删除这组没有数据来源的卡片 | 如要恢复，补订单金额统计接口后再展示 |
+| 1 | 课程列表汇总卡片 —— 课程总数量 / 待上架 / 已上架 / 已下架 / 已完结 | 已改为接入真实聚合接口 `GET /course/v2/courses/stats`，点击状态卡片可快捷切换页签 | — |
+| 2 | 订单列表汇总卡片 —— 累计订单金额 / 待支付 / 已关闭 / 已退款 / 实收 | 已改为接入真实聚合接口 `GET /trade/v2/order-details/stats`（单位分转元展示） | — |
 | 3 | 工作台待办事项 | 已改为读取退款分页 `refundStatus=1` 和优惠券分页 `status=1` 的 `total`，点击进入对应管理页 | — |
 | 4 | 工作台关键词TOP10 | 当前重建页面已改为真实课程榜单 TOP10，按新增学员或课程金额展示 | — |
 | 5 | 工作台消息动态 | 已改为读取 `/message/v2/inboxes?pageNo=1&pageSize=5` 的当前管理员收件箱；无消息时显示空状态 | — |
 | 6 | 课程向导 教师介绍区块（步骤 1） | 已改为读取 `/course/v2/courses/teachers/{id}?see=false`；新课程显示设置引导，已有课程显示真实教师介绍 | — |
 | 7 | 工作台 top10 排名图标 | 当前重建页面使用序号列，不再依赖老项目的 base64 图片 | — |
 | 8 | 订单详情 订单进度 状态图 | `statusArr` / `refundStatusArr` 指向 `/src/assets/icon-wzf.png`、`icon-yzf`、`icon-gb`、`icon-ywc`、`icon-ybm`、`icon-dsp`、`icon-qx`、`icon-ty`、`icon-jj`、`icon-cg`、`icon-sb` —— **这些文件在 `src/assets/` 中均不存在** | 提供图片素材，或让后端返回图标 URL |
-| 9 | 兑换码导出（Excel/CSV 下载） | 仅作为**被注释掉的** Blob 下载（`codeDownload`）存在于 `marketing/components/TableList.vue`；不存在这样的 API 函数 | 一个优惠券码导出接口（或去掉该功能） |
-| 10 | `/video/:id` 独立媒资页面（meta 媒资管理） | `pages/curriculum/media/video.vue` 是**0 字节文件** —— 该路由不渲染任何内容 | 实现该页面（预览签名接口 `getMediasSignature` 已存在） |
-| 11 | 笔记列表 点赞次数 列 | 为 点赞 列渲染 `answerAmount` —— 笔记负载中没有点赞字段 | `/ls/admin/notes/page` 上的 `likedTimes` 字段 |
+| 9 | 兑换码导出（CSV 下载） | 已接入轻量 CSV 导出接口 `GET /promotion/v2/codes/export`（UTF-8 带 BOM）与本页快捷复制 | — |
+| 10 | `/video/:id` 独立媒资页面（meta 媒资管理） | `pages/curriculum/media/video.vue` 是**0 字节文件**；当前重建用页面内 `PreviewDialog.vue` 弹层替代，不再建冗余路由 | — |
+| 11 | 笔记列表 点赞次数 / 引用次数 列 | 已在后端 `NoteAdminVO` 补齐 `likedTimes` 与 `usedTimes`，列表页直接渲染真实数据 | — |
 | 12 | 订单列表 订单金额 列 | 渲染 `price`，而 `index.vue` 格式化的是 `orderAmount` —— 字段名相互矛盾 | 确认 `/ts/order-details/page` 上的真实字段 |
 | 13 | 教师列表 出题数量 / 负责课程数量，学员 购课/报名数量 | 读取了字段 `examQuestionAmount`、`courseAmount`，但没有任何页面记录其契约 | 确保它们出现在 `/us/teachers/page` 和 `/us/students/page` 上 |
 | 14 | 课程详情页头部指标 | `enrollNum`、`studyNum`、`refundNum`、`coureScore`（原文如此）、`cataTotalNum`、`createrName`、`updaterName` —— 只读消费方 | 确保 `/cs/courses/baseInfo/{id}?see=1` 返回它们 |
@@ -1695,7 +1695,7 @@ import 了 `debug/src/browser` 的 `log` —— 未使用，且 **`debug` 并未
 
 ### 6.1 已存在但未使用的接口（无需新的后端工作）
 
-`deleteMediaAll`（批量删除媒资，DELETE `/ms/medias`）、`phoneLogins`（手机号登录，POST
+`deleteMedias`（批量删除媒资，`DELETE /media/v2/medias`）已接入已上传列表批量删除并补齐后端课程引用校验。其余历史未使用接口：`phoneLogins`（手机号登录，POST
 `/as/accounts/admin/login` 带查询参数）、`addCoupon` / `editCoupon`（`/ps/coupon`，后者带字面的
 `{id}` 路径）、`getSubjectsList`（`/es/questions/listOfBiz` —— **已损坏：其参数名为 `Id`，而 URL
 模板使用未定义的 `id`**）、`getClassCategorys`（`getTypeAll` 的重复）、`getCourseCatalogue`、

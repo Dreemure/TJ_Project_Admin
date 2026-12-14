@@ -24,6 +24,7 @@ import {
 } from 'element-plus'
 import { useRequest } from 'vue-hooks-plus'
 
+import RichTextEditor from '@/components/RichTextEditor.vue'
 import { getSimpleCategoryTree } from '@/api/category'
 import {
   checkCourseName,
@@ -37,7 +38,7 @@ import { MEDIA_API_PREFIX } from '@/api/prefix'
 import { unwrapData, type ApiResponse, type Id } from '@/api/types'
 import request from '@/utils/request'
 import { endOfDayDefault, isBeforeDaysAgo } from '@/utils/datetime'
-import { validateTextLength } from '@/utils/format'
+import { removeHTMLTag, validateTextLength } from '@/utils/format'
 
 import type { WizardSaveMode } from '../types'
 import { toCascaderOptions, type CategoryCascaderOption } from '../types'
@@ -118,7 +119,7 @@ const form = reactive<BaseInfoForm>({
 const nameCount = computed(() => validateTextLength(form.name, 30).numVal)
 const introduceCount = computed(() => validateTextLength(form.introduce, 200).numVal)
 const usePeopleCount = computed(() => validateTextLength(form.usePeople, 200).numVal)
-const detailCount = computed(() => validateTextLength(form.detail, 500).numVal)
+const detailCount = computed(() => validateTextLength(removeHTMLTag(form.detail), 500).numVal)
 
 /** 限时才需要填月数 */
 const isTimeLimit = computed(() => form.validType === '1')
@@ -562,16 +563,13 @@ defineExpose({ submit })
     </el-form-item>
 
     <el-form-item label="课程详情：" prop="detail">
-      <div>
-        <el-input
+      <div class="w-full">
+        <RichTextEditor
           v-model="form.detail"
-          type="textarea"
-          :rows="6"
-          resize="none"
-          placeholder="请输入，最多可添加500个字"
-          @input="handleTextInput('detail', $event)"
+          :min-height="260"
+          placeholder="请输入课程详情（支持富文本排版与 AI 辅助润色）"
         />
-        <span class="ft-12 ft-cl-2">{{ detailCount }}/500</span>
+        <span class="ft-12 ft-cl-2">正文约 {{ detailCount }}/500 字</span>
       </div>
     </el-form-item>
 

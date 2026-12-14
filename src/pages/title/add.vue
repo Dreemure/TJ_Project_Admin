@@ -9,13 +9,13 @@
  *   - 老项目固定 4 行 A–D，这里按任务要求支持增删行（最少 2 行、最多 8 行，选项字母用 `numLetter` 生成）。
  *
  * 相对老项目修正/简化的点：
- *   - 老项目注释掉了 Tinymce 富文本（`放在二期`），改用 textarea —— 本项目同样只用 textarea，
- *     答案/解析按纯文本提交，不再有 `getFlag`/`getNswers` 那套给富文本用的死代码；
+ *   - 老项目注释掉了 Tinymce 富文本（`放在二期`），本项目改用 AiEditor（`RichTextEditor.vue`）
+ *     支持题干、主观题参考答案与答案解析的富文本编辑与 AI 辅助，不再保留老项目那套 `getFlag`/`getNswers` 死代码；
  *   - 老项目「保存并继续」跳 `/title/add/null` 再靠 `watchEffect`（判断的还是写错的
  *     `/title/details/null`）强制重挂载，这里保存成功后直接把表单复位，不再依赖路径 hack；
  *   - 老项目提交的 `courseIds` 后端 `QuestionFormDTO` 里没有这个字段（会被静默忽略），
  *     为避免"选了不生效"的死控件，本项目不再渲染「所属课程」下拉；
- *   - `answer` 一律提交逗号分隔的选项序号（判断题 1 正确 / 0 错误），与后端 `QuestionDetailVO.answer` 同格式。
+ *   - `answer` 客观题提交逗号分隔的选项序号（判断题 1 正确 / 0 错误），主观题（type=5）提交参考答案 HTML，与后端 `QuestionDetailVO.answer` 同格式。
  */
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,9 +38,10 @@ import {
   type QuestionFormDTO,
   type QuestionType,
 } from '@/api/question'
+import RichTextEditor from '@/components/RichTextEditor.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { unwrapData, type Id } from '@/api/types'
-import { numLetter, validateTextLength } from '@/utils/format'
+import { numLetter, removeHTMLTag, validateTextLength } from '@/utils/format'
 
 definePage({ meta: { title: '添加编辑' } })
 
@@ -77,6 +78,8 @@ interface QuestionForm {
   multiAnswer: number[]
   /** 判断题答案：1 正确 / 0 错误 */
   judgeAnswer?: 0 | 1
+  /** 主观题参考答案文本 */
+  subjectiveAnswer: string
   analysis: string
 }
 
@@ -102,6 +105,7 @@ function createForm(): QuestionForm {
     singleAnswer: undefined,
     multiAnswer: [],
     judgeAnswer: undefined,
+    subjectiveAnswer: '',
     analysis: '',
   }
 }
@@ -109,7 +113,7 @@ function createForm(): QuestionForm {
 const form = reactive<QuestionForm>(createForm())
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
-/** 编辑态原始题目名称：checkName 不支持排除自身，名称没改时跳过唯一性校验 */
+/** 编辑态原始题目名称：名称未改动时跳过网络查重，减少无效请求 */
 const originalName = ref('')
 
 type CascaderOption = {
@@ -134,8 +138,13 @@ const cascaderOptions = computed<CascaderOption[]>(() =>
   toCascaderOptions(categoryTree.value ?? []),
 )
 
-const nameNumVal = computed<number>(() => validateTextLength(form.name, 200).numVal)
-const analysisNumVal = computed<number>(() => validateTextLength(form.analysis, 300).numVal)
+const nameNumVal = computed<number>(() => validateTextLength(removeHTMLTag(form.name), 200).numVal)
+const analysisNumVal = computed<number>(
+  () => validateTextLength(removeHTMLTag(form.analysis), 300).numVal,
+)
+const subjectiveAnswerNumVal = computed<number>(
+  () => validateTextLength(removeHTMLTag(form.subjectiveAnswer), 300).numVal,
+)
 
 function optionNumVal(row: OptionRow): number {
   return validateTextLength(row.content, 200).numVal
@@ -145,15 +154,19 @@ function optionNumVal(row: OptionRow): number {
 
 /** 题目名称：空 → 题目为空；不足 5 个字 → 5-200；重复 → 该题目已存在 */
 async function validateName(_rule: unknown, value: unknown, callback: RuleCallback): Promise<void> {
-  const text = typeof value === 'string' ? value : ''
+  const html = typeof value === 'string' ? value : ''
+  const text = removeHTMLTag(html)
   if (!text) return callback(new Error('题目为空，请设置题目'))
   if (validateTextLength(text, 200).numVal < 5) {
     return callback(new Error('题目名称需输入5-200个字'))
   }
-  if (text === originalName.value) return callback()
+  if (html.length > 512) {
+    return callback(new Error('题目名称（含富文本格式）最多 512 字符'))
+  }
+  if (html === originalName.value) return callback()
   try {
-    const res = await checkQuestionName(text)
-    if (res.data === true) return callback(new Error('该题目已存在'))
+    const res = await checkQuestionName(html, form.id)
+    if (res.data === false) return callback(new Error('该题目已存在'))
     callback()
   } catch {
     // 后端不可用时不要卡住保存（响应拦截器已提示过一次）；真正的唯一性后端还会再校验
@@ -176,10 +189,24 @@ function validateOption(index: number, value: unknown, callback: RuleCallback): 
 }
 
 function validateAnalysis(_rule: unknown, value: unknown, callback: RuleCallback): void {
-  const text = typeof value === 'string' ? value : ''
+  const html = typeof value === 'string' ? value : ''
+  const text = removeHTMLTag(html)
   if (!text) return callback(new Error('答案解析为空，请输入答案解析'))
   if (validateTextLength(text, 300).numVal < 5) {
     return callback(new Error('答案解析需输入5-300个字'))
+  }
+  if (html.length > 1000) {
+    return callback(new Error('答案解析（含富文本格式）最多 1000 字符'))
+  }
+  callback()
+}
+
+function validateSubjectiveAnswer(_rule: unknown, value: unknown, callback: RuleCallback): void {
+  const html = typeof value === 'string' ? value : ''
+  const text = removeHTMLTag(html)
+  if (!text) return callback(new Error('参考答案为空，请输入参考答案'))
+  if (html.length > 512) {
+    return callback(new Error('参考答案（含富文本格式）最多 512 字符'))
   }
   callback()
 }
@@ -225,6 +252,7 @@ const rules = reactive<FormRules>({
   name: [{ validator: validateName, trigger: 'blur' }],
   analysis: [{ validator: validateAnalysis, trigger: 'blur' }],
   judgeAnswer: [{ required: true, message: '正确答案为空，请设置正确答案', trigger: 'change' }],
+  subjectiveAnswer: [{ validator: validateSubjectiveAnswer, trigger: 'blur' }],
 })
 
 // ========== 详情回填 ==========
@@ -244,7 +272,7 @@ function fillForm(detail: QuestionDetailVO | undefined): void {
 
   const contents = detail.options ?? []
   form.options =
-    detail.type === 4 || contents.length === 0
+    detail.type === 4 || detail.type === 5 || contents.length === 0
       ? createOptions(4)
       : contents.map((content) => {
           optionKey += 1
@@ -252,7 +280,9 @@ function fillForm(detail: QuestionDetailVO | undefined): void {
         })
 
   const answers = splitAnswer(detail.answer)
-  if (detail.type === 4) {
+  if (detail.type === 5) {
+    form.subjectiveAnswer = detail.answer ?? ''
+  } else if (detail.type === 4) {
     form.judgeAnswer = answers[0] === 1 ? 1 : 0
   } else if (detail.type === 1) {
     form.singleAnswer = answers[0]
@@ -274,7 +304,8 @@ function handleTypeChange(): void {
   form.singleAnswer = undefined
   form.multiAnswer = []
   form.judgeAnswer = undefined
-  formRef.value?.clearValidate(['judgeAnswer'])
+  form.subjectiveAnswer = ''
+  formRef.value?.clearValidate(['judgeAnswer', 'subjectiveAnswer'])
 }
 
 /** 多选/不定向：点一下加入或移除答案 */
@@ -301,12 +332,8 @@ function handleRemoveOption(index: number): void {
   form.multiAnswer = []
 }
 
-function handleNameInput(): void {
-  form.name = validateTextLength(form.name, 200).val
-}
-
-function handleAnalysisInput(): void {
-  form.analysis = validateTextLength(form.analysis, 300).val
+function handleFieldBlur(field: 'name' | 'analysis' | 'subjectiveAnswer'): void {
+  void formRef.value?.validateField(field).catch(() => {})
 }
 
 function handleOptionInput(row: OptionRow): void {
@@ -317,6 +344,7 @@ function handleOptionInput(row: OptionRow): void {
 
 /** 正确答案：单选题一个序号、多选/不定向多个序号、判断题 1/0，全部用逗号串提交 */
 function buildAnswer(): string {
+  if (form.type === 5) return form.subjectiveAnswer.trim()
   if (form.type === 4) return form.judgeAnswer === undefined ? '' : String(form.judgeAnswer)
   if (form.type === 1) return form.singleAnswer === undefined ? '' : String(form.singleAnswer)
   return [...form.multiAnswer].sort((a, b) => a - b).join(',')
@@ -324,7 +352,7 @@ function buildAnswer(): string {
 
 /** 提交前的答案校验：文案与老项目一致（这些提示老项目走 ElMessage，不是表单行内报错） */
 function checkAnswer(): boolean {
-  if (form.type === 4) return true // 判断题走表单必填校验
+  if (form.type === 4 || form.type === 5) return true // 判断题 / 主观题走表单必填校验
   if (form.type === 1) {
     if (form.singleAnswer === undefined) {
       ElMessage.error('正确答案为空，请设置正确答案')
@@ -352,8 +380,8 @@ function buildPayload(): QuestionFormDTO {
     cateIds: form.cateIds,
     difficulty: form.difficulty,
     score: form.score,
-    // 判断题没有选项，老项目提交 null
-    options: form.type === 4 ? null : form.options.map((row) => row.content),
+    // 判断题与主观题没有选项，提交 null
+    options: form.type === 4 || form.type === 5 ? null : form.options.map((row) => row.content),
     answer: buildAnswer(),
     // 老项目把空解析归一成 null
     analysis: form.analysis || null,
@@ -442,21 +470,32 @@ function handleCancel(): void {
         </el-form-item>
 
         <el-form-item label="题目名称：" prop="name">
-          <div class="text-item">
-            <el-input
+          <div class="editor-field">
+            <RichTextEditor
               v-model="form.name"
-              type="textarea"
-              :rows="3"
-              resize="none"
-              placeholder="请输入，最多可添加200个字"
-              @input="handleNameInput"
+              :min-height="180"
+              placeholder="请输入题目题干（支持富文本与代码块，正文 5-200 字）"
+              @blur="handleFieldBlur('name')"
             />
-            <span class="num-text">{{ nameNumVal }}/200</span>
+            <span class="editor-counter">正文约 {{ nameNumVal }}/200 字</span>
+          </div>
+        </el-form-item>
+
+        <!-- 主观题：输入参考答案，交卷后由教师人工批阅（支持 AI 建议分） -->
+        <el-form-item v-if="form.type === 5" label="参考答案：" prop="subjectiveAnswer">
+          <div class="editor-field">
+            <RichTextEditor
+              v-model="form.subjectiveAnswer"
+              :min-height="200"
+              placeholder="请输入主观题参考答案要点（供人工批阅及 AI 辅助打分参考）"
+              @blur="handleFieldBlur('subjectiveAnswer')"
+            />
+            <span class="editor-counter">正文约 {{ subjectiveAnswerNumVal }}/300 字</span>
           </div>
         </el-form-item>
 
         <!-- 判断题：只选正确/错误 -->
-        <el-form-item v-if="form.type === 4" label="正确答案：" prop="judgeAnswer">
+        <el-form-item v-else-if="form.type === 4" label="正确答案：" prop="judgeAnswer">
           <el-radio-group v-model="form.judgeAnswer">
             <el-radio v-for="item in JUDGE_ANSWER_OPTIONS" :key="item.value" :value="item.value">
               {{ item.label }}
@@ -521,16 +560,14 @@ function handleCancel(): void {
         </template>
 
         <el-form-item label="答案解析：" prop="analysis">
-          <div class="text-item">
-            <el-input
+          <div class="editor-field">
+            <RichTextEditor
               v-model="form.analysis"
-              type="textarea"
-              :rows="3"
-              resize="none"
-              placeholder="请输入，最多可添加300个字"
-              @input="handleAnalysisInput"
+              :min-height="200"
+              placeholder="请输入答案解析（正文 5-300 字，支持富文本与 AI 辅助润色）"
+              @blur="handleFieldBlur('analysis')"
             />
-            <span class="num-text">{{ analysisNumVal }}/300</span>
+            <span class="editor-counter">正文约 {{ analysisNumVal }}/300 字</span>
           </div>
         </el-form-item>
       </el-form>
@@ -564,5 +601,18 @@ function handleCancel(): void {
   display: flex;
   align-items: center;
   width: 100%;
+}
+
+.editor-field {
+  width: 100%;
+}
+
+.editor-counter {
+  display: block;
+  margin-top: 4px;
+  text-align: right;
+  color: var(--color-font2);
+  font-size: 12px;
+  line-height: 1.2;
 }
 </style>

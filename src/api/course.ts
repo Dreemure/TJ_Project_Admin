@@ -435,6 +435,24 @@ export function saveCourseTopics(
   )
 }
 
+/** `CourseStatsVO`：管理端课程列表顶部四态统计 */
+export interface CourseStatsVO {
+  total?: number
+  pendingCount?: number
+  onShelfCount?: number
+  offShelfCount?: number
+  finishedCount?: number
+}
+
+/**
+ * 查询管理端课程各状态数量统计（顶部汇总卡片）。
+ *
+ * 后端：`GET /course/v2/courses/stats`，返回 `CourseStatsVO`。
+ */
+export function getCourseStats(): Promise<ApiResponse<CourseStatsVO>> {
+  return request.get(`${COURSE_API_PREFIX}/v2/courses/stats`)
+}
+
 /**
  * 保存课程老师（向导第 5 步）。
  *

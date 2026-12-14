@@ -37,6 +37,7 @@ import type { SkeletonColumn } from '@/components/skeleton'
 import { usePermission } from '@/stores/permission'
 import { useUserStore } from '@/stores/user'
 import { formatTime } from '@/utils/datetime'
+import { removeHTMLTag } from '@/utils/format'
 
 import TitleDrawer from './components/TitleDrawer.vue'
 
@@ -364,13 +365,12 @@ function handleDrawerOpen(row: QuestionPageVO): void {
         <el-table-column type="index" label="序号" width="80" align="center" />
         <el-table-column label="题目名称" min-width="300">
           <template #default="{ row }">
-            <!-- 老项目用 v-html 渲染富文本；当前表单是纯文本输入（Tinymce 二期才启用），按纯文本渲染更安全 -->
             <div
               class="text-ellipsis-2 cur-pt"
               :class="drawerVisible && sameId(drawerId, row.id) ? 'ft-cl-main' : ''"
               @click="handleDrawerOpen(toQuestionRow(row))"
             >
-              {{ row.name }}
+              {{ removeHTMLTag(row.name) || row.name }}
             </div>
           </template>
         </el-table-column>

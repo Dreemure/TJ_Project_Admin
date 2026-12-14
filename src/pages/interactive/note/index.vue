@@ -4,10 +4,8 @@
  *
  * 与老项目的差异（字段对齐 + 去 bug）：
  *   - "点赞次数"列：老项目渲染的是 `answerAmount`（`NoteAdminVO` 里根本没有该字段，永远显示 0），
- *     这里按**真实字段名** `likedTimes` 取值；
- *   - "引用次数"列：老项目读 `usedTimes`，字段名没错，但 `NoteAdminVO` 目前也不返回它；
- *     两列都用 `?? 0` 兜底并在接口层写明了后端缺口（见 `src/api/note.ts` 的 `NoteAdminVO` 注释），
- *     后端补上字段后前端无需再改；
+ *     现已改为按后端真实字段 `likedTimes` 取值；
+ *   - "引用次数"列：按后端 `NoteAdminVO.usedTimes` 取值（与 `likedTimes` 均已由后端补齐，前端保留 `?? 0` 兜底）；
  *   - "课程名称"筛选项：老项目标签写"课程名称"、字段却绑 `searchData.name`（`NoteAdminPageQuery.name`
  *     确实就是它，这里保持一致并把类型标出来）；
  *   - 状态筛选：后端 `hidden` 是 `Boolean`，用 `'true' / 'false'` 字符串经下拉绑定再归一，
@@ -232,12 +230,12 @@ async function handleHide(id: Id): Promise<void> {
           :formatter="tableTimeFormatter"
         />
 
-        <!-- 引用次数：字段名对（usedTimes），但 NoteAdminVO 目前不返回，后端补齐即自动生效 -->
+        <!-- 引用次数（后端 NoteAdminVO 聚合统计被采集次数） -->
         <el-table-column prop="usedTimes" label="引用次数" sortable min-width="150">
           <template #default="{ row }">{{ row.usedTimes ?? 0 }}</template>
         </el-table-column>
 
-        <!-- 点赞次数：老项目读的是 answerAmount（VO 里不存在），这里改成真实字段 likedTimes -->
+        <!-- 点赞次数（后端 NoteAdminVO 通过 remark 批量查询） -->
         <el-table-column prop="likedTimes" label="点赞次数" sortable min-width="150">
           <template #default="{ row }">{{ row.likedTimes ?? 0 }}</template>
         </el-table-column>

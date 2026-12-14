@@ -51,6 +51,12 @@ export const menuList: MenuNode[] = [
     code: PERMISSION.EXAM_MANAGE,
   },
   {
+    path: '/review',
+    title: '主观题批阅',
+    icon: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 5v1.5h10V8H7Zm0 4v1.5h6V12H7Zm8.5 1.2 1.8 1.8-4.3 4.3-2.5-.7.7-2.5 4.3-4.3Z',
+    code: PERMISSION.EXAM_REVIEW,
+  },
+  {
     path: '/marketing',
     title: '营销中心',
     icon: 'M3 8V5h18v3a2.5 2.5 0 0 0 0 5v3H3v-3a2.5 2.5 0 0 0 0-5Zm12.5-1.6-1.1-1.1L5.6 15.7l1.1 1.1 8.8-10.4Z',

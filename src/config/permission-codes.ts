@@ -7,8 +7,7 @@
  *
  * 约定：
  *   - 菜单、按钮只允许引用这里的常量，禁止散落字符串字面量；
- *   - 标注「待后端落地」的码目前只在库里存在（或尚未插入），接口还没加
- *     `@RequirePrivilege`，先按最小可见原则收口，等后端补齐后无需改前端。
+ *   - 所有权限码均已在 `db/schema.sql` 的 `privilege` 种子与对应微服务 Controller `@PreAuthorize` 落地。
  */
 export const PERMISSION = {
   /** 员工管理（tj-auth StaffController） */
@@ -23,12 +22,13 @@ export const PERMISSION = {
   USER_VIEW: 'user:view',
   USER_MANAGE: 'user:manage',
   USER_RESET_PASSWORD: 'user:reset-password',
-  /** 课程管理（tj-course 目前只校验 STAFF 角色，未加权限码） */
+  /** 课程管理（tj-course CourseController / CategoryController） */
   COURSE_VIEW: 'course:view',
-  /** 待后端落地：课程增删改接口尚未加 @RequirePrivilege */
   COURSE_MANAGE: 'course:manage',
   /** 题目管理（tj-exam QuestionController） */
   EXAM_MANAGE: 'exam:manage',
+  /** 主观题人工批阅（tj-exam ExamReviewController） */
+  EXAM_REVIEW: 'exam:review',
   /** 互动问答 / 笔记（tj-learning InteractionQuestionAdmin / NoteAdmin） */
   LEARNING_MANAGE: 'learning:manage',
   /** 数据看板（tj-data Board / Top10 / TodayData） */
@@ -37,9 +37,9 @@ export const PERMISSION = {
   MESSAGE_MANAGE: 'message:manage',
   /** 营销中心（tj-promotion CouponController） */
   PROMOTION_MANAGE: 'promotion:manage',
-  /** 待后端落地：订单查询目前只校验 ADMIN 角色 */
+  /** 订单管理（tj-trade OrderDetailController） */
   ORDER_VIEW: 'order:view',
-  /** 待后端落地：退款审批目前只校验 ADMIN 角色 */
+  /** 退款审批（tj-trade RefundApplyController） */
   REFUND_MANAGE: 'refund:manage',
   /** 角色 / 权限 / 菜单（tj-auth 管理接口） */
   ROLE_VIEW: 'role:view',

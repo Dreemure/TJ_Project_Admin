@@ -28,6 +28,7 @@ import { unwrapData } from '@/api/types'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { numLetter } from '@/utils/format'
 import { formatDateTime } from '@/utils/datetime'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 definePage({ meta: { title: '题目详情' } })
 
@@ -67,8 +68,8 @@ function handleBack(): void {
     <div v-else class="page-card">
       <template v-if="detail">
         <h3 class="ft-16 ft-wt-600 marg-bt-15">题目信息</h3>
-        <h4 class="question-name">{{ detail.name }}</h4>
-        <ul v-if="detail.type !== 4 && options.length > 0" class="option-list">
+        <div class="question-name" v-html="sanitizeHtml(detail.name ?? '')" />
+        <ul v-if="detail.type !== 4 && detail.type !== 5 && options.length > 0" class="option-list">
           <li v-for="(item, index) in options" :key="index">
             {{ numLetter(index + 1) }}、{{ item }}
           </li>
@@ -82,8 +83,9 @@ function handleBack(): void {
           <el-descriptions-item label="难易程度">
             {{ getDifficultyLabel(detail.difficulty) || '--' }}
           </el-descriptions-item>
-          <el-descriptions-item label="正确答案">
-            {{ formatCorrectAnswer(detail.type, detail.answer) || '--' }}
+          <el-descriptions-item :label="detail.type === 5 ? '参考答案' : '正确答案'">
+            <div v-if="detail.type === 5 && detail.answer" v-html="sanitizeHtml(detail.answer)" />
+            <span v-else>{{ formatCorrectAnswer(detail.type, detail.answer) || '--' }}</span>
           </el-descriptions-item>
           <el-descriptions-item label="分值">{{ detail.score ?? 0 }}分</el-descriptions-item>
 
@@ -102,7 +104,8 @@ function handleBack(): void {
           </el-descriptions-item>
 
           <el-descriptions-item label="题目解析" :span="4">
-            {{ detail.analysis || '暂无解析' }}
+            <div v-if="detail.analysis" v-html="sanitizeHtml(detail.analysis)" />
+            <span v-else>暂无解析</span>
           </el-descriptions-item>
         </el-descriptions>
       </template>

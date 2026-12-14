@@ -49,6 +49,7 @@ definePage({ meta: { title: '媒资管理' } })
  * 上传人 / 当前引用次数 / 上传时间 / 操作。
  */
 const COLUMNS: SkeletonColumn[] = [
+  { width: 55 },
   { width: 80 },
   { minWidth: 260 },
   { minWidth: 120 },
@@ -283,8 +284,13 @@ async function runUploadTask(task: MediaUploadTask, raw: UploadRawFile): Promise
   finishIfIdle()
 }
 
-/** 从队列里摘掉一行，同时清掉它占用的取消句柄与原始文件 */
+/** 从队列里摘掉一行：若仍在传输则先真实 abort，再清理句柄与原始文件 */
 function removeTask(uid: number): void {
+  const task = tasks.value.find((item) => item.uid === uid)
+  if (task && task.status === 'uploading') {
+    task.status = 'canceled'
+    aborters.get(uid)?.()
+  }
   tasks.value = tasks.value.filter((item) => item.uid !== uid)
   aborters.delete(uid)
   rawFiles.delete(uid)
@@ -292,7 +298,7 @@ function removeTask(uid: number): void {
 
 /**
  * 取消上传：确认框文案与老项目一致（「此操作将取消上传视频，是否继续？」）。
- * 老项目是 `uploader.cancel()`（点播 SDK 的暂停，可续传），这里是真实 abort，之后只能重新上传。
+ * 真实 abort 正在飞的 XHR，并保留在队列中标为「已取消」，方便后续重试或移出。
  */
 async function handleCancel(uid: number): Promise<void> {
   const task = tasks.value.find((item) => item.uid === uid)
@@ -312,7 +318,35 @@ async function handleCancel(uid: number): Promise<void> {
   // 先改状态再 abort：请求被中断后 runUploadTask 的 catch 靠这个状态判断"是用户取消"而不弹错误
   task.status = 'canceled'
   aborters.get(uid)?.()
-  removeTask(uid)
+  aborters.delete(uid)
+}
+
+/** 批量取消选中的上传中任务 */
+async function handleBatchCancel(uids: number[]): Promise<void> {
+  const targets = tasks.value.filter(
+    (item) => uids.includes(item.uid) && item.status === 'uploading',
+  )
+  if (targets.length === 0) return
+
+  try {
+    await ElMessageBox.confirm(
+      `此操作将取消选中的 ${targets.length} 个上传中视频，是否继续？`,
+      '提示',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      },
+    )
+  } catch {
+    return
+  }
+
+  for (const task of targets) {
+    task.status = 'canceled'
+    aborters.get(task.uid)?.()
+    aborters.delete(task.uid)
+  }
 }
 
 /** 失败 / 已取消的行重新上传：没有点播 SDK 就没有续传，只能整个文件重传 */
@@ -322,6 +356,57 @@ function handleRetry(uid: number): void {
   if (!task || !raw) return
   if (task.status === 'uploading' || task.status === 'saving') return
   void runUploadTask(task, raw)
+}
+
+/** 批量重试选中的失败/已取消任务 */
+function handleBatchRetry(uids: number[]): void {
+  for (const uid of uids) {
+    handleRetry(uid)
+  }
+}
+
+/** 批量移出队列（若包含上传中任务先确认并 abort） */
+async function handleBatchRemove(uids: number[]): Promise<void> {
+  if (uids.length === 0) return
+  const uploadingCount = tasks.value.filter(
+    (item) => uids.includes(item.uid) && item.status === 'uploading',
+  ).length
+  if (uploadingCount > 0) {
+    try {
+      await ElMessageBox.confirm(
+        `所选项中包含 ${uploadingCount} 个正在上传的视频，删除将中断上传，是否继续？`,
+        '提示',
+        {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning',
+        },
+      )
+    } catch {
+      return
+    }
+  }
+  for (const uid of uids) {
+    removeTask(uid)
+  }
+}
+
+/** 重试全部失败/已取消的任务 */
+function handleRetryAllFailed(): void {
+  const retryUids = tasks.value
+    .filter((item) => item.status === 'error' || item.status === 'canceled')
+    .map((item) => item.uid)
+  handleBatchRetry(retryUids)
+}
+
+/** 清空队列里所有失败/已取消的任务 */
+function handleClearInactive(): void {
+  const inactiveUids = tasks.value
+    .filter((item) => item.status === 'error' || item.status === 'canceled')
+    .map((item) => item.uid)
+  for (const uid of inactiveUids) {
+    removeTask(uid)
+  }
 }
 
 /** 一批上传结束（队列里没有正在传输 / 登记的行）时弹汇总；老项目是"队列空了才弹"，会被失败行卡住 */
@@ -393,6 +478,11 @@ function handleResultVisible(value: boolean): void {
         @cancel="handleCancel"
         @retry="handleRetry"
         @remove="removeTask"
+        @batch-cancel="handleBatchCancel"
+        @batch-retry="handleBatchRetry"
+        @batch-remove="handleBatchRemove"
+        @retry-all-failed="handleRetryAllFailed"
+        @clear-inactive="handleClearInactive"
       />
     </div>
 

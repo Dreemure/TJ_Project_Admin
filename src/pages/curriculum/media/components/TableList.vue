@@ -11,9 +11,10 @@
  *      这里真的禁用并说明原因（被课程引用的媒资后端会拒绝删除）；
  *   4. 空状态按老项目 `components/EmptyPage` 的两套文案（搜索过 / 没搜索过），文案由父页面传入。
  */
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ref, watch } from 'vue'
+import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus'
 
-import { deleteMedia, type MediaVO } from '@/api/media'
+import { deleteMedia, deleteMedias, type MediaVO } from '@/api/media'
 import type { Id } from '@/api/types'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import type { SkeletonColumn } from '@/components/skeleton'
@@ -21,7 +22,7 @@ import { formatSeconds, formatTimeOrdinary } from '@/utils/datetime'
 
 import { formatMediaSize } from './format'
 
-defineProps<{
+const props = defineProps<{
   rows: MediaVO[]
   total: number
   pageNo: number
@@ -32,6 +33,27 @@ defineProps<{
   /** 首屏骨架列宽（与下面的 `el-table-column` 一一对应，由页面提供） */
   columns: SkeletonColumn[]
 }>()
+
+const tableRef = ref<TableInstance>()
+const selectedIds = ref<Id[]>([])
+const batchDeleting = ref(false)
+
+watch(
+  () => props.rows,
+  () => {
+    selectedIds.value = []
+    tableRef.value?.clearSelection()
+  },
+)
+
+/** 已被课程引用的视频禁止勾选，避免误选后触发后端整批拒绝 */
+function isRowSelectable(row: MediaVO): boolean {
+  return (row.useTimes ?? 0) === 0
+}
+
+function handleSelectionChange(selection: MediaVO[]): void {
+  selectedIds.value = selection.map((item) => item.id)
+}
 
 /**
  * 只往上传 id / 排序字段，不传整行。
@@ -90,10 +112,60 @@ async function handleDelete(id: Id): Promise<void> {
   ElMessage.success('删除成功!')
   emit('refresh')
 }
+
+/** 批量删除：二次确认后调用 `DELETE /media/v2/medias?ids=...` */
+async function handleBatchDelete(): Promise<void> {
+  if (selectedIds.value.length === 0) return
+  const ids = [...selectedIds.value]
+  try {
+    await ElMessageBox.confirm(`此操作将删除已选中的 ${ids.length} 个视频，是否继续？`, '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+
+  batchDeleting.value = true
+  try {
+    await deleteMedias(ids)
+  } catch {
+    return
+  } finally {
+    batchDeleting.value = false
+  }
+
+  selectedIds.value = []
+  tableRef.value?.clearSelection()
+  ElMessage.success(`成功删除 ${ids.length} 个视频!`)
+  emit('refresh')
+}
 </script>
 
 <template>
   <div>
+    <div v-if="rows.length > 0" class="fx-sb fx-al-ct marg-bt-12">
+      <div class="fx-al-ct" style="gap: 12px">
+        <el-button
+          type="danger"
+          plain
+          :disabled="selectedIds.length === 0"
+          :loading="batchDeleting"
+          @click="handleBatchDelete"
+        >
+          批量删除{{ selectedIds.length > 0 ? `（${selectedIds.length}）` : '' }}
+        </el-button>
+        <span class="ft-12 ft-cl-2">
+          {{
+            selectedIds.length > 0
+              ? `已选 ${selectedIds.length} 项`
+              : '已被课程引用的视频不可勾选删除'
+          }}
+        </span>
+      </div>
+    </div>
+
     <!-- 首屏骨架：仅当"加载中且尚无数据"；翻页 / 排序 / 切回页签时表格保留旧数据 + v-loading 遮罩 -->
     <SkeletonBlock
       v-if="loading && rows.length === 0"
@@ -102,7 +174,18 @@ async function handleDelete(id: Id): Promise<void> {
       :rows="pageSize"
     />
 
-    <el-table v-else v-loading="loading" :data="rows" border stripe @sort-change="handleSortChange">
+    <el-table
+      v-else
+      ref="tableRef"
+      v-loading="loading"
+      :data="rows"
+      row-key="id"
+      border
+      stripe
+      @sort-change="handleSortChange"
+      @selection-change="handleSelectionChange"
+    >
+      <el-table-column type="selection" width="55" align="center" :selectable="isRowSelectable" />
       <el-table-column type="index" label="序号" width="80" align="center" />
       <el-table-column label="视频名称" min-width="260" show-overflow-tooltip>
         <template #default="{ row }">{{ row.filename ?? '-' }}</template>

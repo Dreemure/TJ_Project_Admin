@@ -6,13 +6,19 @@
  *   - tab 是 `redeemTypeData`（1 未兑换 / 2 已兑换），老项目用 tab 下标（'0'/'1'）反推状态，
  *     这里直接把状态值当 tab name，少一层下标映射；
  *   - 列表只展示 `code`，分页 `page-sizes=[20,40,60,80]`，与老项目一致；
- *   - 老项目那段注释掉的 `codeDownload`（导出 优惠券兑换码.xls）不迁移：
- *     后端只有兑换码分页查询，没有导出接口（docs/tj-admin-inventory.md §6 第 9 条）。
+ *   - 导出功能改为对接轻量 CSV 流接口 `GET /promotion/v2/codes/export`（UTF-8 带 BOM，Excel 可直接打开），
+ *     同时提供「复制本页」快捷按钮。
  */
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import { useRequest } from 'vue-hooks-plus'
 
-import { REDEEM_TYPE_OPTIONS, queryExchangeCodePage, type ExchangeCodeVO } from '@/api/marketing'
+import {
+  REDEEM_TYPE_OPTIONS,
+  exportExchangeCodes,
+  queryExchangeCodePage,
+  type ExchangeCodeVO,
+} from '@/api/marketing'
 import { unwrapData, type PageDTO } from '@/api/types'
 
 const props = defineProps<{
@@ -88,6 +94,46 @@ function handleSizeChange(size: number): void {
   void refresh()
 }
 
+const exporting = ref(false)
+
+/** 复制当前页兑换码到剪贴板 */
+async function handleCopyPage(): Promise<void> {
+  const text = codes.value
+    .map((item) => item.code)
+    .filter((code): code is string => Boolean(code))
+    .join('\n')
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success(`已复制本页 ${codes.value.length} 个兑换码`)
+  } catch {
+    ElMessage.warning('浏览器不支持自动复制，请手动选择复制')
+  }
+}
+
+/** 导出当前状态下的兑换码 CSV */
+async function handleExportCsv(): Promise<void> {
+  if (!props.couponId) return
+  exporting.value = true
+  try {
+    const blob = await exportExchangeCodes(props.couponId, query.status)
+    const statusLabel = query.status === 2 ? '已兑换' : '未兑换'
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `优惠券兑换码-${props.couponId}-${statusLabel}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    ElMessage.success('导出成功')
+  } catch {
+    // 失败提示由 axios 响应拦截器统一处理
+  } finally {
+    exporting.value = false
+  }
+}
+
 function handleClose(): void {
   visible.value = false
 }
@@ -95,14 +141,32 @@ function handleClose(): void {
 
 <template>
   <el-dialog v-model="visible" title="查看优惠券兑换码" width="640px">
-    <el-tabs v-model="activeTab" @tab-change="handleTabChange">
-      <el-tab-pane
-        v-for="item in REDEEM_TYPE_OPTIONS"
-        :key="item.value"
-        :label="item.label"
-        :name="String(item.value)"
-      />
-    </el-tabs>
+    <div class="fx-sb fx-al-ct">
+      <el-tabs v-model="activeTab" class="redeem-tabs" @tab-change="handleTabChange">
+        <el-tab-pane
+          v-for="item in REDEEM_TYPE_OPTIONS"
+          :key="item.value"
+          :label="item.label"
+          :name="String(item.value)"
+        />
+      </el-tabs>
+
+      <div class="fx-al-ct" style="gap: 8px">
+        <el-button :disabled="codes.length === 0" size="small" @click="handleCopyPage">
+          复制本页
+        </el-button>
+        <el-button
+          type="primary"
+          plain
+          size="small"
+          :disabled="total === 0"
+          :loading="exporting"
+          @click="handleExportCsv"
+        >
+          导出 CSV
+        </el-button>
+      </div>
+    </div>
 
     <div v-loading="loading" class="redeem-box">
       <ul v-if="codes.length > 0">
@@ -130,6 +194,10 @@ function handleClose(): void {
 </template>
 
 <style scoped lang="scss">
+.redeem-tabs {
+  flex: 1;
+}
+
 /* 老项目是一列纯文本码，这里限制高度避免码多时弹层无限长 */
 .redeem-box {
   min-height: 120px;

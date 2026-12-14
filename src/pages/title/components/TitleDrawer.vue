@@ -16,6 +16,7 @@ import { formatCorrectAnswer, queryQuestionById, type QuestionDetailVO } from '@
 import { unwrapData } from '@/api/types'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { numLetter } from '@/utils/format'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 const props = defineProps<{
   visible: boolean
@@ -57,20 +58,22 @@ watch(
   <el-drawer v-model="visible" title="题目信息" size="45%">
     <div class="drawer-body">
       <template v-if="detail">
-        <h4 class="ft-16 ft-wt-600 marg-bt-15">{{ detail.name }}</h4>
+        <div class="ft-16 ft-wt-600 marg-bt-15" v-html="sanitizeHtml(detail.name ?? '')" />
         <ul v-if="options.length > 0" class="option-list">
           <li v-for="(item, index) in options" :key="index">
             {{ numLetter(index + 1) }}、{{ item }}
           </li>
         </ul>
-        <p class="info-row">
-          <span class="info-label">正确答案：</span>
-          <span>{{ formatCorrectAnswer(detail.type, detail.answer) || '--' }}</span>
-        </p>
-        <p class="info-row">
+        <div class="info-row">
+          <span class="info-label">{{ detail.type === 5 ? '参考答案：' : '正确答案：' }}</span>
+          <div v-if="detail.type === 5 && detail.answer" v-html="sanitizeHtml(detail.answer)" />
+          <span v-else>{{ formatCorrectAnswer(detail.type, detail.answer) || '--' }}</span>
+        </div>
+        <div class="info-row">
           <span class="info-label">答案解析：</span>
-          <span>{{ analysisText }}</span>
-        </p>
+          <div v-if="detail.analysis" v-html="sanitizeHtml(detail.analysis)" />
+          <span v-else>{{ analysisText }}</span>
+        </div>
       </template>
 
       <!--

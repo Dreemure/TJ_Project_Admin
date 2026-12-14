@@ -25,7 +25,7 @@ import TableList from './components/TableList.vue'
 
 definePage({ meta: { title: '课程分类' } })
 
-/** 按钮级权限：分类增删改要求 course:manage（待后端补 @RequirePrivilege） */
+/** 按钮级权限：分类增删改要求 course:manage */
 const { has } = usePermission()
 
 /** 查询条件（由 Search 子组件透传上来，接口失败时也保持上一次条件不变） */

@@ -6,16 +6,22 @@
  * 状态页签（待上架 / 已上架 / 已下架 / 已完结）+ 分类 / 售卖模式 / 课程名称 / 更新时间筛选 + 上架下架删除。
  *
  * 刻意不搬的老代码（都在迁移清单里标明是死代码或假数据）：
- *   1. 顶部 5 张写死的统计卡（81 / 27 / 11 / 12 / 31）—— 没有任何接口支撑，整块删掉；
- *   2. `handleEdit → getDetailData → GET /categorys/{id}` 这条链路 —— 编辑课程却去查分类接口，
+ *   1. `handleEdit → getDetailData → GET /categorys/{id}` 这条链路 —— 编辑课程却去查分类接口，
  *      返回值从头到尾没人用，编辑直接进向导即可（见 `docs/tj-admin-inventory.md` §2.1.1 的 Dead code）；
- *   3. 页签下标存 `localStorage`（`store.tabNumber`）—— 只在组件内保存，刷新回到"待上架"。
+ *   2. 页签下标存 `localStorage`（`store.tabNumber`）—— 只在组件内保存，刷新回到"待上架"。
+ * 顶部 5 张统计卡已接入真实接口 `GET /course/v2/courses/stats`。
  */
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRequest } from 'vue-hooks-plus'
 
-import { getCoursePage, type CoursePageQuery, type CoursePageVO } from '@/api/course'
+import {
+  getCoursePage,
+  getCourseStats,
+  type CoursePageQuery,
+  type CoursePageVO,
+  type CourseStatsVO,
+} from '@/api/course'
 import { unwrapData, type PageDTO } from '@/api/types'
 import { PERMISSION } from '@/config/permission-codes'
 import { usePermission } from '@/stores/permission'
@@ -52,7 +58,7 @@ const COLUMNS: SkeletonColumn[] = [
 ]
 
 const router = useRouter()
-/** 按钮级权限：新增/编辑/上下架/删除都要求 course:manage（待后端补 @RequirePrivilege） */
+/** 按钮级权限：新增/编辑/上下架/删除都要求 course:manage */
 const { has } = usePermission()
 
 /**
@@ -118,9 +124,36 @@ const { data, loading, run } = useRequest(() => getCoursePage(buildParams()), {
   formatResult: unwrapData<PageDTO<CoursePageVO>>,
 })
 
+/** 顶部状态统计卡片（`GET /course/v2/courses/stats`） */
+const {
+  data: statsData,
+  loading: statsLoading,
+  run: loadStats,
+} = useRequest(() => getCourseStats(), {
+  formatResult: unwrapData<CourseStatsVO>,
+  onError: () => undefined,
+})
+
+const statsCards = computed(() => [
+  {
+    label: '课程总数量',
+    value: Number(statsData.value?.total ?? 0),
+    tabIndex: null as number | null,
+  },
+  { label: '待上架课程', value: Number(statsData.value?.pendingCount ?? 0), tabIndex: 0 },
+  { label: '已上架课程', value: Number(statsData.value?.onShelfCount ?? 0), tabIndex: 1 },
+  { label: '已下架课程', value: Number(statsData.value?.offShelfCount ?? 0), tabIndex: 2 },
+  { label: '已完结课程', value: Number(statsData.value?.finishedCount ?? 0), tabIndex: 3 },
+])
+
 /** 表格数据：接口失败时 `data` 为 undefined，回落空数组，页面不白屏 */
 const rows = computed<CoursePageVO[]>(() => data.value?.list ?? [])
 const total = computed(() => data.value?.total ?? 0)
+
+function handleRefresh(): void {
+  run()
+  void loadStats()
+}
 
 function handleSearch(payload: CourseSearchPayload): void {
   filters.value = payload
@@ -162,6 +195,22 @@ function handleAdd(): void {
 
 <template>
   <div>
+    <div v-loading="statsLoading" class="stats-grid marg-bt-15">
+      <div
+        v-for="card in statsCards"
+        :key="card.label"
+        class="page-card stats-card"
+        :class="{
+          'is-clickable': card.tabIndex !== null,
+          'is-active': card.tabIndex === activeTab,
+        }"
+        @click="card.tabIndex !== null && handleTabChange(card.tabIndex)"
+      >
+        <div class="stats-label">{{ card.label }}</div>
+        <div class="stats-value">{{ card.value }}</div>
+      </div>
+    </div>
+
     <Search @search="handleSearch" @reset="handleReset" />
 
     <div class="page-card">
@@ -189,10 +238,58 @@ function handleAdd(): void {
         :columns="COLUMNS"
         :page-no="paging.pageNo"
         :page-size="paging.pageSize"
-        @refresh="run"
+        @refresh="handleRefresh"
         @page-change="handlePageChange"
         @size-change="handleSizeChange"
       />
     </div>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stats-card {
+  margin-bottom: 0;
+  padding: 16px 20px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  &.is-clickable {
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--el-color-primary-light-5);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+  }
+
+  &.is-active {
+    border-color: var(--el-color-primary);
+  }
+}
+
+.stats-label {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 8px;
+}
+
+.stats-value {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  line-height: 1.2;
+}
+
+@media (max-width: 960px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

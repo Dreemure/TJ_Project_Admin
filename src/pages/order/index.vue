@@ -5,8 +5,8 @@
  * 数据源：`GET /trade/v2/order-details/page`（子订单分页，见 `@/api/order` 顶部说明）。
  *
  * 与老项目的差异（都是有意的）：
- *   1. **不迁移 5 张「万元」统计卡**：老项目把 12.56 / 1.56 / 0.56 / 1.00 / 9.44 直接写死在模板里，
- *      没有任何接口（`docs/tj-admin-inventory.md` §6.2），本项目没有订单金额聚合接口，直接不做；
+ *   1. 顶部 5 张金额统计卡已改为接入真实聚合接口 `GET /trade/v2/order-details/stats`（单位分转元展示），
+ *      不再使用老项目写死的假数字；
  *   2. 老项目把 `orderAmount` 除以 100 后格式化，但后端 `OrderDetailPageVO` 上没有这个字段，
  *      列表金额列改用后端真实字段 `price`（§6.12 记录的字段冲突，以后端为准）；
  *   3. 分页参数统一 `pageNo` / `pageSize`；筛选项 `id` / 订单号一律按字符串传，不做 `Number()`。
@@ -18,11 +18,13 @@ import { useRequest } from 'vue-hooks-plus'
 import {
   getOrderDetailPage,
   getOrderPayChannels,
+  getOrderStats,
   orderStatusData,
   payChannelCodeData,
   refundStatusData,
   type OrderDetailPageQuery,
   type OrderDetailPageVO,
+  type OrderDetailStatsVO,
 } from '@/api/order'
 import { unwrapData, type PageDTO } from '@/api/types'
 import type { SkeletonColumn } from '@/components/skeleton'
@@ -98,6 +100,29 @@ const payChannelOptions = computed(() => {
   return live.length > 0 ? live : payChannelCodeData.map((item) => ({ ...item }))
 })
 
+/** 顶部金额汇总统计卡片（`GET /trade/v2/order-details/stats`，单位：分） */
+const { data: statsData, loading: statsLoading } = useRequest(() => getOrderStats(), {
+  formatResult: unwrapData<OrderDetailStatsVO>,
+  onError: () => undefined,
+})
+
+function formatYuan(cents?: number): string {
+  const yuan = Number(cents ?? 0) / 100
+  return `¥${yuan.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+const statsCards = computed(() => [
+  {
+    label: '累计订单金额',
+    value: formatYuan(statsData.value?.totalAmount),
+    sub: `共 ${Number(statsData.value?.totalCount ?? 0)} 笔子订单`,
+  },
+  { label: '待支付金额', value: formatYuan(statsData.value?.unpaidAmount), sub: '状态：待支付' },
+  { label: '已关闭金额', value: formatYuan(statsData.value?.closedAmount), sub: '状态：已关闭' },
+  { label: '已退款金额', value: formatYuan(statsData.value?.refundedAmount), sub: '退款成功' },
+  { label: '实收金额', value: formatYuan(statsData.value?.paidAmount), sub: '已支付/完成/报名' },
+])
+
 /** 列表：`refreshDeps` 覆盖了筛选条件与分页，任何一项变化都会重新取数 */
 const {
   data,
@@ -164,6 +189,14 @@ function handleDetail(id: string | number): void {
 
 <template>
   <div>
+    <div v-loading="statsLoading" class="stats-grid marg-bt-15">
+      <div v-for="card in statsCards" :key="card.label" class="page-card stats-card">
+        <div class="stats-label">{{ card.label }}</div>
+        <div class="stats-value">{{ card.value }}</div>
+        <div class="stats-sub">{{ card.sub }}</div>
+      </div>
+    </div>
+
     <SearchForm
       :query="query"
       v-model:range="orderTimeRange"
@@ -198,3 +231,41 @@ function handleDetail(id: string | number): void {
     </div>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stats-card {
+  margin-bottom: 0;
+  padding: 16px 20px;
+}
+
+.stats-label {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 8px;
+}
+
+.stats-value {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  line-height: 1.25;
+}
+
+.stats-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+@media (max-width: 960px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

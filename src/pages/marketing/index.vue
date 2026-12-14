@@ -10,8 +10,7 @@
  *     （老项目点上去"没反应"其实就是这些前置 return）；
  *   - 确认文案与成功提示沿用老项目原文，错误提示统一交给响应拦截器，页面不再重复弹。
  *
- * 老项目 `handleLookOpen` 里那段注释掉的 Excel 下载（`codeDownload` → `优惠券兑换码.xls`）
- * **不迁移**：后端没有兑换码导出接口（docs/tj-admin-inventory.md §6 第 9 条），不臆造 URL。
+ * 兑换码导出已通过 `RedeemLook.vue` 接入轻量 CSV 导出接口（`GET /promotion/v2/codes/export`）。
  */
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'

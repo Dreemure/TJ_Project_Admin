@@ -29,13 +29,6 @@ export interface NoteAdminPageQuery extends PageQuery {
 
 /**
  * `NoteAdminVO`：管理端笔记列表行。
- *
- * ⚠️ **后端缺口**：`NoteAdminVO` 实际只返回 `id / courseName / chapterName / sectionName /
- * content / hidden / authorName / createTime`，**没有** `usedTimes`（引用次数）与 `likedTimes`（点赞次数）。
- * 老后台这两列一个读 `usedTimes`（永远空）、一个读 `answerAmount`（VO 里根本不存在，永远显示 0），
- * 见 `docs/tj-admin-inventory.md` §2.5.1。这里按**真实字段名**声明为可选：
- * 列表页照旧渲染这两列，取不到就是 0，等后端在 `NoteAdminVO` 上补字段即可自动生效，
- * 不需要前端再改（`likedTimes` 在学员端 `NoteVO` 上是存在的，字段名以它为准）。
  */
 export interface NoteAdminVO {
   id: Id
@@ -46,9 +39,9 @@ export interface NoteAdminVO {
   hidden?: boolean
   authorName?: string
   createTime?: string
-  /** 引用次数（⚠️ 见上：`NoteAdminVO` 暂未返回） */
+  /** 被采集（引用）次数 */
   usedTimes?: number
-  /** 点赞次数（⚠️ 见上：`NoteAdminVO` 暂未返回，真实字段名与 `NoteVO.likedTimes` 一致） */
+  /** 点赞次数（与 `NoteVO.likedTimes` 同源） */
   likedTimes?: number
 }
 

@@ -316,13 +316,23 @@ export function pauseCoupon(id: Id): Promise<ApiResponse<void>> {
  * 兑换码分页（列表「查看兑换码」弹层）。
  *
  * `GET /promotion/v2/codes/page`，query `CodeQuery{couponId,status,pageNo,pageSize}`（仅 admin）。
- * 兑换码由 `/coupons/{id}/issue` 生成，**后端没有创建与导出接口**，
- * 所以老项目那段注释掉的 Excel 下载（`codeDownload`）在本项目里不实现（见 inventory §6 第 9 条）。
  */
 export function queryExchangeCodePage(
   params: CodeQuery,
 ): Promise<ApiResponse<PageDTO<ExchangeCodeVO>>> {
   return request.get(`${PROMOTION_API_PREFIX}/v2/codes/page`, { params })
+}
+
+/**
+ * 导出兑换码 CSV 文件（UTF-8 带 BOM）。
+ *
+ * `GET /promotion/v2/codes/export?couponId=...&status=...`，返回 `text/csv` 字节流。
+ */
+export function exportExchangeCodes(couponId: Id, status?: number): Promise<Blob> {
+  return request.get(`${PROMOTION_API_PREFIX}/v2/codes/export`, {
+    params: status !== undefined ? { couponId, status } : { couponId },
+    responseType: 'blob',
+  }) as unknown as Promise<Blob>
 }
 
 /**

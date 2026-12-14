@@ -251,6 +251,25 @@ export function getOrderDetail(id: Id): Promise<ApiResponse<OrderDetailAdminVO>>
   return request.get(`${TRADE_API_PREFIX}/v2/order-details/${id}`)
 }
 
+/** 管理端订单明细金额汇总，对应后端 `OrderDetailStatsVO`（单位：分） */
+export interface OrderDetailStatsVO {
+  totalCount?: number
+  totalAmount?: number
+  unpaidAmount?: number
+  closedAmount?: number
+  refundedAmount?: number
+  paidAmount?: number
+}
+
+/**
+ * 订单明细金额汇总统计（顶部汇总卡片）。
+ *
+ * 后端：`GET /trade/v2/order-details/stats`，返回 `OrderDetailStatsVO`（金额单位：分）。
+ */
+export function getOrderStats(): Promise<ApiResponse<OrderDetailStatsVO>> {
+  return request.get(`${TRADE_API_PREFIX}/v2/order-details/stats`)
+}
+
 /**
  * 支付渠道列表（筛选项用）。
  *

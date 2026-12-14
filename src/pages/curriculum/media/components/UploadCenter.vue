@@ -12,6 +12,7 @@
  *      引用了组件里不存在的 `baseData`，一翻页就 ReferenceError。
  */
 import { computed, ref, watch } from 'vue'
+import type { TableInstance } from 'element-plus'
 
 import { formatMediaSize } from './format'
 import type { MediaUploadTask } from './types'
@@ -25,7 +26,15 @@ const emit = defineEmits<{
   (e: 'cancel', uid: number): void
   (e: 'retry', uid: number): void
   (e: 'remove', uid: number): void
+  (e: 'batch-cancel', uids: number[]): void
+  (e: 'batch-retry', uids: number[]): void
+  (e: 'batch-remove', uids: number[]): void
+  (e: 'retry-all-failed'): void
+  (e: 'clear-inactive'): void
 }>()
+
+const tableRef = ref<TableInstance>()
+const selectedUids = ref<number[]>([])
 
 /** 客户端分页：队列是浏览器内存里的数据，不走后端分页 */
 const pageNo = ref(1)
@@ -38,11 +47,57 @@ const pageRows = computed(() => {
   return props.tasks.slice(start, start + pageSize.value)
 })
 
-// 队列变短（上传成功会被摘掉行）后当前页可能越界，回退到最后一页，避免出现"空白页"
-watch(total, () => {
-  const maxPage = Math.max(1, Math.ceil(total.value / pageSize.value))
-  if (pageNo.value > maxPage) pageNo.value = maxPage
+const selectedTasks = computed(() => {
+  const uidSet = new Set(selectedUids.value)
+  return props.tasks.filter((item) => uidSet.has(item.uid))
 })
+
+const selectedUploadingUids = computed(() =>
+  selectedTasks.value.filter((item) => item.status === 'uploading').map((item) => item.uid),
+)
+
+const selectedRetryableUids = computed(() =>
+  selectedTasks.value
+    .filter((item) => item.status === 'error' || item.status === 'canceled')
+    .map((item) => item.uid),
+)
+
+const inactiveCount = computed(
+  () => props.tasks.filter((item) => item.status === 'error' || item.status === 'canceled').length,
+)
+
+// 队列变化时同步回退页码并剔除已不在队列里的选中项
+watch(
+  () => props.tasks.map((item) => item.uid),
+  (uids) => {
+    const maxPage = Math.max(1, Math.ceil(uids.length / pageSize.value))
+    if (pageNo.value > maxPage) pageNo.value = maxPage
+    const valid = new Set(uids)
+    selectedUids.value = selectedUids.value.filter((uid) => valid.has(uid))
+  },
+)
+
+function handleSelectionChange(selection: MediaUploadTask[]): void {
+  selectedUids.value = selection.map((item) => item.uid)
+}
+
+function handleBatchCancel(): void {
+  if (selectedUploadingUids.value.length === 0) return
+  emit('batch-cancel', [...selectedUploadingUids.value])
+}
+
+function handleBatchRetry(): void {
+  if (selectedRetryableUids.value.length === 0) return
+  emit('batch-retry', [...selectedRetryableUids.value])
+}
+
+function handleBatchRemove(): void {
+  if (selectedUids.value.length === 0) return
+  const uids = [...selectedUids.value]
+  tableRef.value?.clearSelection()
+  selectedUids.value = []
+  emit('batch-remove', uids)
+}
 
 function handlePageChange(value: number): void {
   pageNo.value = value
@@ -61,10 +116,58 @@ function handleSizeChange(value: number): void {
       type="info"
       :closable="false"
       title="上传走后端文件接口直传（POST /media/v2/files）"
-      description="老项目用腾讯云点播 SDK 分片上传，支持暂停 / 续传；本项目未引入该 SDK（不允许新增 npm 依赖），只提供「取消」与失败后的「重新上传」。"
+      description="支持批量取消、失败重试与批量移出队列；未接入云端分片续传 SDK，取消后需重新上传整个文件。"
     />
 
-    <el-table :data="pageRows" border stripe>
+    <div v-if="tasks.length > 0" class="fx-sb fx-al-ct marg-bt-12">
+      <div class="fx-al-ct" style="gap: 8px">
+        <el-button
+          type="warning"
+          plain
+          :disabled="selectedUploadingUids.length === 0"
+          @click="handleBatchCancel"
+        >
+          批量取消{{
+            selectedUploadingUids.length > 0 ? `（${selectedUploadingUids.length}）` : ''
+          }}
+        </el-button>
+        <el-button
+          type="primary"
+          plain
+          :disabled="selectedRetryableUids.length === 0"
+          @click="handleBatchRetry"
+        >
+          批量重试{{
+            selectedRetryableUids.length > 0 ? `（${selectedRetryableUids.length}）` : ''
+          }}
+        </el-button>
+        <el-button
+          type="danger"
+          plain
+          :disabled="selectedUids.length === 0"
+          @click="handleBatchRemove"
+        >
+          批量删除{{ selectedUids.length > 0 ? `（${selectedUids.length}）` : '' }}
+        </el-button>
+      </div>
+
+      <div v-if="inactiveCount > 0" class="fx-al-ct" style="gap: 8px">
+        <el-button link type="primary" @click="emit('retry-all-failed')">
+          全部重试（{{ inactiveCount }}）
+        </el-button>
+        <el-button link type="danger" @click="emit('clear-inactive')">清空失败/已取消</el-button>
+      </div>
+    </div>
+
+    <el-table
+      ref="tableRef"
+      :data="pageRows"
+      row-key="uid"
+      border
+      stripe
+      @selection-change="handleSelectionChange"
+    >
+      <el-table-column type="selection" width="55" align="center" :reserve-selection="true" />
       <el-table-column type="index" label="序号" width="80" align="center" />
       <el-table-column prop="name" label="视频名称" min-width="220" show-overflow-tooltip />
       <el-table-column label="大小（MB）" min-width="120">

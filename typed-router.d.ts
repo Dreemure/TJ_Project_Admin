@@ -192,6 +192,20 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/review/': RouteRecordInfo<
+      '/review/',
+      '/review',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/review/detail': RouteRecordInfo<
+      '/review/detail',
+      '/review/detail',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/title/': RouteRecordInfo<
       '/title/',
       '/title',
@@ -426,6 +440,22 @@ declare module 'vue-router/auto-routes' {
     'src/pages/result/404.vue': {
       routes:
         | '/result/404'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/review/index.vue': {
+      routes:
+        | '/review/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/review/detail.vue': {
+      routes:
+        | '/review/detail'
       views:
         | never
       pathParamNames:

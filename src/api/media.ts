@@ -140,9 +140,7 @@ export function deleteMedia(mediaId: Id): Promise<ApiResponse<void>> {
  * 后端：`DELETE /media/v2/medias`，query `ids:List<Long>`，返回 `R<Void>`，admin-only。
  * `ids` 用**逗号分隔**传（Spring 的转换服务按逗号切分成 `List<Long>`）；
  * axios 默认的 `ids[]=1&ids[]=2` 后端绑不上。
- *
- * 老项目 `deleteMediaAll` 定义了但页面从未调用（批量按钮是注释掉的），
- * 这里同样只声明不使用，页面上的删除一律走 {@link deleteMedia}。
+ * 后端会二次校验归属与课程引用次数，任一被引用时整批拒绝。
  */
 export function deleteMedias(ids: Id[]): Promise<ApiResponse<void>> {
   return request.delete(`${MEDIA_API_PREFIX}/v2/medias`, {
