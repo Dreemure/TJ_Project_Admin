@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox, type InputInstance } from 'element-plus'
 
 import { aiRequest } from '@/api/aigc'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import { formatDateTime } from '@/utils/datetime'
 
 definePage({ meta: { title: '助手知识库' } })
@@ -252,7 +253,12 @@ onMounted(() => {
           <el-button :loading="busy" @click="run(() => load())">刷新资料</el-button>
         </header>
 
-        <p v-if="busy && !documents.length" class="knowledge-state" role="status">正在加载资料…</p>
+        <SkeletonBlock
+          v-if="busy && !documents.length"
+          variant="card"
+          :rows="4"
+          :column-count="1"
+        />
         <el-empty v-else-if="!documents.length && !error" description="暂无资料" :image-size="68" />
         <ul v-else-if="documents.length" class="m-0 list-none p-0">
           <li v-for="doc in documents" :key="doc.id" class="document-row grid gap-8px py-14px">

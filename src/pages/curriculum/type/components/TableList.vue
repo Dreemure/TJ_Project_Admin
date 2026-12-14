@@ -13,6 +13,8 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { deleteCategory, disableOrEnableCategory, type CategoryVO } from '@/api/category'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
+import type { SkeletonColumn } from '@/components/skeleton'
 import { PERMISSION } from '@/config/permission-codes'
 import { usePermission } from '@/stores/permission'
 import { formatTimeOrdinary } from '@/utils/datetime'
@@ -40,6 +42,16 @@ const emit = defineEmits<{
 function toCategoryRow(row: Record<PropertyKey, unknown>): CategoryVO {
   return row as unknown as CategoryVO
 }
+
+/** 骨架列宽（与下方 6 列 el-table-column 一一对齐） */
+const COLUMNS: SkeletonColumn[] = [
+  { minWidth: 340 },
+  { minWidth: 160 },
+  { minWidth: 150 },
+  { minWidth: 220 },
+  { minWidth: 120 },
+  { minWidth: 265 },
+]
 
 /** 行操作权限：分类增删改要求 course:manage */
 const { has } = usePermission()
@@ -99,10 +111,12 @@ async function handleDelete(row: CategoryVO): Promise<void> {
 </script>
 
 <template>
+  <SkeletonBlock v-if="loading && rows.length === 0" variant="table" :columns="COLUMNS" :rows="8" />
   <!--
     `default-expand-all` 只在表格初始化时生效，所以用 key 强制重建来响应搜索/重置的展开切换
   -->
   <el-table
+    v-else
     :key="expandAll ? 'expand-all' : 'collapse-all'"
     v-loading="loading"
     :data="rows"

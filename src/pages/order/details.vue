@@ -18,6 +18,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useRequest } from 'vue-hooks-plus'
 import { getOrderDetail, type OrderDetailAdminVO } from '@/api/order'
 import { unwrapData } from '@/api/types'
+import SkeletonBlock from '@/components/SkeletonBlock.vue'
 
 import OrderInfoCard from './components/OrderInfoCard.vue'
 import OrderProgress from './components/OrderProgress.vue'
@@ -85,30 +86,36 @@ async function handleRefundSuccess(): Promise<void> {
     </div>
 
     <template v-else>
-      <div class="page-card">
-        <OrderProgress
-          :status="detail?.status"
-          :refund-status="detail?.refundStatus"
-          :message="detail?.message"
-          :nodes="detail?.nodes"
-          :loading="loading"
-        />
+      <div v-if="loading && !detail" class="page-card">
+        <SkeletonBlock variant="descriptions" :rows="5" :column-count="3" />
       </div>
 
-      <div class="page-card">
-        <OrderInfoCard :detail="detail" :loading="loading" />
-
-        <div class="fx-ct marg-tp-15">
-          <!-- 后端 canRefund=false 时禁用（老项目也是禁用态），不允许前端绕过判定 -->
-          <el-button
-            :disabled="!canRefund"
-            :title="canRefund ? '' : '当前子订单不可发起退款'"
-            @click="refundDialogVisible = true"
-          >
-            发起退款
-          </el-button>
+      <template v-else>
+        <div class="page-card">
+          <OrderProgress
+            :status="detail?.status"
+            :refund-status="detail?.refundStatus"
+            :message="detail?.message"
+            :nodes="detail?.nodes"
+            :loading="loading"
+          />
         </div>
-      </div>
+
+        <div class="page-card">
+          <OrderInfoCard :detail="detail" :loading="loading" />
+
+          <div class="fx-ct marg-tp-15">
+            <!-- 后端 canRefund=false 时禁用（老项目也是禁用态），不允许前端绕过判定 -->
+            <el-button
+              :disabled="!canRefund"
+              :title="canRefund ? '' : '当前子订单不可发起退款'"
+              @click="refundDialogVisible = true"
+            >
+              发起退款
+            </el-button>
+          </div>
+        </div>
+      </template>
 
       <div class="page-card fx-ct">
         <el-button @click="handleBack">返回</el-button>
